@@ -1,0 +1,237 @@
+
+.purchase-decision {
+  border-top: 1px solid #eadbd4;
+  margin-top: 20px;
+  padding-top: 18px;
+  color: #76594f;
+}
+
+.purchase-decision button,
+.purchase-decision input {
+  font-family: 'DM Sans', sans-serif;
+}
+
+.pd-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 15px;
+}
+
+.pd-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  color: #967c71;
+}
+
+.pd-badge {
+  display: inline-block;
+  padding: 7px 11px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.pd-considering {
+  background: #f1e4db;
+  color: #967c71;
+}
+
+.pd-purchased {
+  background: #e8efe4;
+  color: #65765d;
+}
+
+.pd-skipped {
+  background: #f3dfe4;
+  color: #a46f7d;
+}
+
+.pd-summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  background: #f7ede8;
+  border-radius: 12px;
+  padding: 12px;
+  margin-bottom: 15px;
+}
+
+.pd-summary span {
+  font-size: 11px;
+  color: #967c71;
+}
+
+.pd-summary strong {
+  font-size: 15px;
+  color: #76594f;
+}
+
+.pd-edit-button {
+  width: 100%;
+  background: transparent;
+  border: 1px solid #dcbac3;
+  color: #a46f7d;
+  border-radius: 10px;
+  padding: 11px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.pd-edit-button:hover:not(:disabled) {
+  background: #f3dfe4;
+}
+
+.pd-form {
+  background: #fffaf6;
+  border: 1px solid #eadbd4;
+  border-radius: 14px;
+  padding: 15px;
+}
+
+.pd-form h4 {
+  font-family: 'Playfair Display', serif;
+  font-size: 18px;
+  margin-bottom: 15px;
+}
+
+.pd-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid #eadbd4;
+  border-radius: 10px;
+  background: white;
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.pd-option:hover {
+  border-color: #b98290;
+}
+
+.pd-selected {
+  background: #f8e9ed;
+  border-color: #b98290;
+}
+
+.pd-option input {
+  accent-color: #b98290;
+  flex-shrink: 0;
+}
+
+.pd-option strong {
+  display: block;
+  font-size: 12px;
+  margin-bottom: 4px;
+}
+
+.pd-option small {
+  display: block;
+  font-size: 11px;
+  color: #967c71;
+  line-height: 1.5;
+}
+
+.pd-price-field {
+  margin: 18px 0;
+}
+
+.pd-price-field label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.pd-price-field input {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #e5d4cd;
+  border-radius: 10px;
+  color: #76594f;
+  background: white;
+  outline: none;
+}
+
+.pd-price-field input:focus {
+  border-color: #b98290;
+}
+
+.pd-price-field small {
+  display: block;
+  font-size: 10px;
+  color: #967c71;
+  margin-top: 8px;
+  line-height: 1.5;
+}
+
+.pd-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 15px;
+}
+
+.pd-save-button,
+.pd-cancel-button {
+  flex: 1;
+  padding: 11px 8px;
+  border-radius: 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s;
+}
+
+.pd-save-button {
+  background: #b98290;
+  border: 1px solid #b98290;
+  color: white;
+}
+
+.pd-save-button:hover:not(:disabled) {
+  background: #a46f7d;
+}
+
+.pd-cancel-button {
+  background: white;
+  border: 1px solid #eadbd4;
+  color: #967c71;
+}
+
+.pd-cancel-button:hover:not(:disabled) {
+  background: #f1e4db;
+}
+
+.purchase-decision button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.pd-error,
+.pd-success {
+  font-size: 11px;
+  padding: 10px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+  line-height: 1.5;
+}
+
+.pd-error {
+  background: #f9e1e1;
+  color: #a34e4e;
+}
+
+.pd-success {
+  background: #e8efe4;
+  color: #65765d;
+}

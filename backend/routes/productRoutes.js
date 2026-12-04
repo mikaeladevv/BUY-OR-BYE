@@ -75,4 +75,124 @@ router.post("/", (req, res) => {
     );
 });
 
+// PATCH: Update purchase decision
+router.patch("/:product_id/decision", (req, res) => {
+    const { product_id } = req.params;
+
+    const {
+        user_id,
+        purchase_status,
+        purchased_price
+    } = req.body;
+
+    const validStatuses = [
+        "considering",
+        "purchased",
+        "skipped"
+    ];
+
+    // Validate product ID and user ID
+    if (
+        !Number.isInteger(Number(product_id)) ||
+        Number(product_id) <= 0 ||
+        !Number.isInteger(Number(user_id)) ||
+        Number(user_id) <= 0
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid product ID or user ID."
+        });
+    }
+
+    // Validate purchase status
+    if (!validStatuses.includes(purchase_status)) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid purchase status."
+        });
+    }
+
+    let actualPrice = null;
+
+    // Validate actual purchase price
+    if (purchase_status === "purchased") {
+        if (
+            purchased_price === undefined ||
+            purchased_price === null ||
+            String(purchased_price).trim() === ""
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter the actual purchase price."
+            });
+        }
+
+        actualPrice = Number(purchased_price);
+
+        if (
+            !Number.isFinite(actualPrice) ||
+            actualPrice < 0 ||
+            actualPrice > 99999999.99
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid purchase price."
+            });
+        }
+    }
+
+    const sql = `
+        UPDATE products
+        SET
+            decision_date = CASE
+                WHEN ? = 'considering' THEN NULL
+                WHEN purchase_status = ?
+                    AND decision_date IS NOT NULL
+                    THEN decision_date
+                ELSE NOW()
+            END,
+            purchase_status = ?,
+            purchased_price = ?
+        WHERE product_id = ?
+        AND user_id = ?
+    `;
+
+    db.query(
+        sql,
+        [
+            purchase_status,
+            purchase_status,
+            purchase_status,
+            actualPrice,
+            product_id,
+            user_id
+        ],
+        (err, result) => {
+            if (err) {
+                console.error("Error updating purchase decision:", err);
+
+                return res.status(500).json({
+                    success: false,
+                    message: "Failed to update purchase decision."
+                });
+            }
+
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Product not found."
+                });
+            }
+
+            res.json({
+                success: true,
+                message: "Purchase decision updated successfully!",
+                product_id: Number(product_id),
+                purchase_status: purchase_status,
+                purchased_price: actualPrice
+            });
+        }
+    );
+});
+
 module.exports = router;

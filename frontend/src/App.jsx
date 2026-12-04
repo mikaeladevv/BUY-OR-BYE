@@ -1,5 +1,9 @@
-import PurchaseAssessment from './components/PurchaseAssessment'
+
 import { useEffect, useState } from 'react'
+import AssessmentHistory from './components/AssessmentHistory'
+import PurchaseAssessment from './components/PurchaseAssessment'
+import BudgetManagement from './components/BudgetManagement'
+import PurchaseDecision from './components/PurchaseDecision'
 import './App.css'
 
 const API_URL = 'http://localhost:5000/api/products'
@@ -7,6 +11,7 @@ const USER_ID = 1 // Temporary test user until login is implemented
 
 function App() {
   const [products, setProducts] = useState([])
+  const [historyRefresh, setHistoryRefresh] = useState(0)
   const [showForm, setShowForm] = useState(false)
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -26,9 +31,12 @@ function App() {
     fetchProducts()
   }, [])
 
-  async function fetchProducts() {
+  async function fetchProducts(showLoading = true) {
     try {
-      setLoading(true)
+      if (showLoading) {
+        setLoading(true)
+      }
+
       const response = await fetch(API_URL)
 
       if (!response.ok) {
@@ -38,13 +46,17 @@ function App() {
       const data = await response.json()
 
       if (!data.success) {
-        throw new Error(data.message || 'Unable to retrieve wishlist.')
+        throw new Error(
+          data.message || 'Unable to retrieve wishlist.'
+        )
       }
 
       // Only display products belonging to the temporary test user
-      setProducts(data.products.filter(
-        product => Number(product.user_id) === USER_ID
-      ))
+      setProducts(
+        data.products.filter(
+          product => Number(product.user_id) === USER_ID
+        )
+      )
     } catch (err) {
       setError(err.message)
     } finally {
@@ -66,7 +78,9 @@ function App() {
     setError('')
     setSuccess('')
 
-    if (Number(formData.price) <= 0) {
+    const price = Number(formData.price)
+
+    if (!Number.isFinite(price) || price <= 0) {
       setError('Please enter a price greater than zero.')
       return
     }
@@ -82,14 +96,16 @@ function App() {
         body: JSON.stringify({
           ...formData,
           user_id: USER_ID,
-          price: Number(formData.price)
+          price
         })
       })
 
       const data = await response.json()
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || 'Failed to save product.')
+        throw new Error(
+          data.message || 'Failed to save product.'
+        )
       }
 
       setFormData({
@@ -101,9 +117,11 @@ function App() {
       })
 
       setShowForm(false)
-      setSuccess('Your product has been added to your wishlist! ♡')
+      setSuccess(
+        'Your product has been added to your wishlist! ♡'
+      )
 
-      await fetchProducts()
+      await fetchProducts(false)
     } catch (err) {
       setError(err.message)
     } finally {
@@ -111,11 +129,71 @@ function App() {
     }
   }
 
-  const plannedSpending = products.reduce(
-    (total, product) => total + Number(product.price),
+  // ==========================================
+  // PURCHASE DECISION CALCULATIONS
+  // ==========================================
+
+  // Products that the user is still considering
+  const consideringProducts = products.filter(
+    product =>
+      (product.purchase_status || 'considering') ===
+      'considering'
+  )
+
+  // Products that have already been purchased
+  const purchasedProducts = products.filter(
+    product => product.purchase_status === 'purchased'
+  )
+
+  // Products that the user decided not to buy
+  const skippedProducts = products.filter(
+    product => product.purchase_status === 'skipped'
+  )
+
+  // Current month and year
+  const now = new Date()
+  const currentMonth = now.getMonth()
+  const currentYear = now.getFullYear()
+
+  // Check if a decision was made this month
+  function isCurrentMonth(dateValue) {
+    if (!dateValue) return false
+
+    const date = new Date(dateValue)
+
+    if (Number.isNaN(date.getTime())) return false
+
+    return (
+      date.getMonth() === currentMonth &&
+      date.getFullYear() === currentYear
+    )
+  }
+
+  // Total price of products still being considered
+  const plannedSpending = consideringProducts.reduce(
+    (total, product) => total + Number(product.price || 0),
     0
   )
 
+  // Confirmed purchases for the current month
+  const monthlyPurchases = purchasedProducts.filter(
+    product => isCurrentMonth(product.decision_date)
+  )
+
+  // Actual amount spent this month
+  const actualSpending = monthlyPurchases.reduce(
+    (total, product) =>
+      total + Number(product.purchased_price || 0),
+    0
+  )
+
+  // Total potential spending avoided from skipped products
+  const potentialSavings = skippedProducts.reduce(
+    (total, product) => total + Number(product.price || 0),
+    0
+  )
+
+  // Format amounts in Philippine pesos
   const formatPrice = amount =>
     `₱${Number(amount).toLocaleString('en-PH', {
       minimumFractionDigits: 2,
@@ -128,7 +206,9 @@ function App() {
       {/* SIDEBAR */}
       <aside className="sidebar">
         <div className="brand">
-          <span className="brand-name">buy or bye<span>®</span></span>
+          <span className="brand-name">
+            buy or bye<span>®</span>
+          </span>
           <p>THOUGHTFUL SPENDING</p>
         </div>
 
@@ -143,12 +223,16 @@ function App() {
             <span>♡</span> My Wishlist
           </a>
 
+          <a href="#budget" className="nav-link">
+            <span>₱</span> Budget Management
+          </a>
+
           <a href="#assessment" className="nav-link">
             <span>✧</span> Purchase Assessment
           </a>
 
           <a href="#history" className="nav-link">
-            <span>◷</span> Purchase History
+            <span>◷</span> Assessment History
           </a>
         </div>
 
@@ -168,26 +252,38 @@ function App() {
 
         <header className="topbar">
           <p>MY PERSONAL SPACE</p>
+
           <div className="topbar-right">
-            <span className="today-label">A little wiser every day ♡</span>
+            <span className="today-label">
+              A little wiser every day ♡
+            </span>
           </div>
         </header>
 
         {/* WELCOME */}
         <section className="welcome-section">
           <div>
-            <p className="eyebrow">YOUR MONEY, YOUR CHOICES</p>
+            <p className="eyebrow">
+              YOUR MONEY, YOUR CHOICES
+            </p>
+
             <h1>
               Spend with intention,<br />
               <em>not impulse.</em>
             </h1>
+
             <p className="welcome-description">
               A little space to pause, reflect, and make
               thoughtful decisions before you buy.
             </p>
+
             <button
               className="primary-button"
-              onClick={() => document.getElementById('assessment')?.scrollIntoView({ behavior: 'smooth' })}
+              onClick={() =>
+                document
+                  .getElementById('assessment')
+                  ?.scrollIntoView({ behavior: 'smooth' })
+              }
             >
               Start a purchase assessment <span>→</span>
             </button>
@@ -200,37 +296,75 @@ function App() {
           </div>
         </section>
 
-        {/* OVERVIEW */}
+        {/* FINANCIAL OVERVIEW */}
         <section className="overview-section">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">YOUR FINANCIAL SNAPSHOT</p>
+              <p className="eyebrow">
+                YOUR FINANCIAL SNAPSHOT
+              </p>
               <h2>A little overview</h2>
             </div>
-            <span className="subtle-note">Your journey starts here ♡</span>
+
+            <span className="subtle-note">
+              Your journey starts here ♡
+            </span>
           </div>
 
           <div className="stats-grid">
+
+            {/* WISHLIST ITEMS */}
             <div className="stat-card pink-card">
               <span className="stat-icon">♡</span>
               <p>WISHLIST ITEMS</p>
-              <h3>{products.length}</h3>
-              <span>Things you're considering</span>
+
+              <h3>
+                {loading ? '—' : consideringProducts.length}
+              </h3>
+
+              <span>Things you're still considering</span>
             </div>
 
+            {/* PLANNED SPENDING */}
             <div className="stat-card cream-card">
               <span className="stat-icon">₱</span>
               <p>PLANNED SPENDING</p>
-              <h3>{formatPrice(plannedSpending)}</h3>
+
+              <h3>
+                {loading ? '—' : formatPrice(plannedSpending)}
+              </h3>
+
               <span>Your potential purchases</span>
             </div>
 
+            {/* ACTUAL SPENDING */}
             <div className="stat-card brown-card">
-              <span className="stat-icon">✧</span>
-              <p>MONEY SAVED</p>
-              <h3>₱0.00</h3>
-              <span>From thoughtful decisions</span>
+              <span className="stat-icon">✓</span>
+              <p>ACTUAL SPENDING</p>
+
+              <h3>
+                {loading ? '—' : formatPrice(actualSpending)}
+              </h3>
+
+              <span>
+                {monthlyPurchases.length} purchase(s) this month
+              </span>
             </div>
+
+            {/* POTENTIAL SAVINGS */}
+            <div className="stat-card green-card">
+              <span className="stat-icon">✧</span>
+              <p>POTENTIAL SAVINGS</p>
+
+              <h3>
+                {loading ? '—' : formatPrice(potentialSavings)}
+              </h3>
+
+              <span>
+                From {skippedProducts.length} skipped product(s)
+              </span>
+            </div>
+
           </div>
         </section>
 
@@ -238,7 +372,9 @@ function App() {
         <section className="content-section" id="wishlist">
           <div className="section-heading">
             <div>
-              <p className="eyebrow">THINGS ON YOUR MIND</p>
+              <p className="eyebrow">
+                THINGS ON YOUR MIND
+              </p>
               <h2>Your wishlist</h2>
             </div>
 
@@ -250,25 +386,43 @@ function App() {
                 setSuccess('')
               }}
             >
-              {showForm ? 'Close form' : '+ Add to Wishlist'}
+              {showForm
+                ? 'Close form'
+                : '+ Add to Wishlist'}
             </button>
           </div>
 
-          {success && <p className="success-message">{success}</p>}
-          {error && <p className="error-message">{error}</p>}
+          {success && (
+            <p className="success-message">{success}</p>
+          )}
+
+          {error && (
+            <p className="error-message">{error}</p>
+          )}
 
           {/* ADD PRODUCT FORM */}
           {showForm && (
-            <form className="wishlist-form" onSubmit={handleSubmit}>
+            <form
+              className="wishlist-form"
+              onSubmit={handleSubmit}
+            >
               <div className="form-heading">
-                <p className="eyebrow">A LITTLE SOMETHING YOU WANT</p>
+                <p className="eyebrow">
+                  A LITTLE SOMETHING YOU WANT
+                </p>
                 <h3>Add a product</h3>
-                <p>Write down what you're thinking of buying.</p>
+                <p>
+                  Write down what you're thinking of buying.
+                </p>
               </div>
 
               <div className="form-grid">
+
                 <div className="form-group">
-                  <label htmlFor="product_name">Product name *</label>
+                  <label htmlFor="product_name">
+                    Product name *
+                  </label>
+
                   <input
                     id="product_name"
                     name="product_name"
@@ -280,14 +434,19 @@ function App() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="category">Category</label>
+                  <label htmlFor="category">
+                    Category
+                  </label>
+
                   <select
                     id="category"
                     name="category"
                     value={formData.category}
                     onChange={handleInputChange}
                   >
-                    <option value="">Choose a category</option>
+                    <option value="">
+                      Choose a category
+                    </option>
                     <option value="Fashion">Fashion</option>
                     <option value="Beauty">Beauty</option>
                     <option value="Technology">Technology</option>
@@ -299,7 +458,10 @@ function App() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="price">Price (₱) *</label>
+                  <label htmlFor="price">
+                    Price (₱) *
+                  </label>
+
                   <input
                     id="price"
                     name="price"
@@ -314,7 +476,10 @@ function App() {
                 </div>
 
                 <div className="form-group">
-                  <label htmlFor="product_url">Product link</label>
+                  <label htmlFor="product_url">
+                    Product link
+                  </label>
+
                   <input
                     id="product_url"
                     name="product_url"
@@ -326,7 +491,10 @@ function App() {
                 </div>
 
                 <div className="form-group full-width">
-                  <label htmlFor="description">Description</label>
+                  <label htmlFor="description">
+                    Description
+                  </label>
+
                   <textarea
                     id="description"
                     name="description"
@@ -336,6 +504,7 @@ function App() {
                     rows="3"
                   />
                 </div>
+
               </div>
 
               <div className="form-actions">
@@ -352,7 +521,9 @@ function App() {
                   className="primary-button"
                   disabled={saving}
                 >
-                  {saving ? 'Saving...' : 'Save to Wishlist ♡'}
+                  {saving
+                    ? 'Saving...'
+                    : 'Save to Wishlist ♡'}
                 </button>
               </div>
             </form>
@@ -366,27 +537,38 @@ function App() {
           ) : products.length === 0 ? (
             <div className="empty-state">
               <span className="empty-heart">♡</span>
+
               <h3>Your wishlist is waiting</h3>
+
               <p>
-                Save the things you want and give yourself<br />
+                Save the things you want and give yourself
+                <br />
                 time to decide if they're really worth it.
               </p>
             </div>
           ) : (
             <div className="wishlist-grid">
               {products.map(product => (
-                <article className="product-card" key={product.product_id}>
+                <article
+                  className="product-card"
+                  key={product.product_id}
+                >
                   <span className="product-category">
                     {product.category || 'Uncategorized'}
                   </span>
 
                   <h3>{product.product_name}</h3>
+
                   <p className="product-description">
-                    {product.description || 'A little something to consider.'}
+                    {product.description ||
+                      'A little something to consider.'}
                   </p>
 
                   <div className="product-card-bottom">
-                    <strong>{formatPrice(product.price)}</strong>
+                    <strong>
+                      {formatPrice(product.price)}
+                    </strong>
+
                     {product.product_url && (
                       <a
                         href={product.product_url}
@@ -397,14 +579,41 @@ function App() {
                       </a>
                     )}
                   </div>
+
+                  {/* PURCHASE DECISION TRACKING */}
+                  <PurchaseDecision
+                    product={product}
+                    userId={USER_ID}
+                    onDecisionUpdate={() =>
+                      fetchProducts(false)
+                    }
+                  />
+
                 </article>
               ))}
             </div>
           )}
         </section>
 
-        {/* ASSESSMENT */}
-<PurchaseAssessment products={products} />
+        {/* BUDGET MANAGEMENT */}
+        <BudgetManagement
+          userId={USER_ID}
+          products={products}
+        />
+
+        {/* PURCHASE ASSESSMENT */}
+        <PurchaseAssessment
+          products={consideringProducts}
+          onAssessmentComplete={() =>
+            setHistoryRefresh(previous => previous + 1)
+          }
+        />
+
+        {/* ASSESSMENT HISTORY */}
+        <AssessmentHistory
+          userId={USER_ID}
+          refreshKey={historyRefresh}
+        />
 
         <footer className="footer">
           Made with intention ♡ BUY OR BYE

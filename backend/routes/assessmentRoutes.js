@@ -125,4 +125,38 @@ router.post("/", (req, res) => {
     );
 });
 
+// GET: Retrieve assessment history for a user
+router.get("/history/:user_id", (req, res) => {
+    const { user_id } = req.params;
+
+    const sql = `
+        SELECT
+            a.*,
+            p.product_name,
+            p.category,
+            p.price
+        FROM assessments a
+        INNER JOIN products p
+            ON a.product_id = p.product_id
+        WHERE p.user_id = ?
+        ORDER BY a.assessment_id DESC
+    `;
+
+    db.query(sql, [user_id], (err, results) => {
+        if (err) {
+            console.error("Assessment history error:", err);
+
+            return res.status(500).json({
+                success: false,
+                message: "Unable to retrieve assessment history."
+            });
+        }
+
+        res.json({
+            success: true,
+            assessments: results
+        });
+    });
+});
+
 module.exports = router;

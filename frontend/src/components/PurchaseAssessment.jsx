@@ -71,7 +71,10 @@ const recommendations = {
   }
 }
 
-function PurchaseAssessment({ products = [] }) {
+function PurchaseAssessment({
+  products = [],
+  onAssessmentComplete
+}) {
   const [productId, setProductId] = useState('')
   const [started, setStarted] = useState(false)
   const [step, setStep] = useState(0)
@@ -166,6 +169,10 @@ function PurchaseAssessment({ products = [] }) {
       }
 
       setResult(data)
+
+      // Automatically refresh the assessment history
+      onAssessmentComplete?.()
+
     } catch (err) {
       setError(err.message)
     } finally {
