@@ -2,6 +2,10 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/db");
+const authenticateToken = require("../middleware/authMiddleware");
+
+// Protect all assessment routes
+router.use(authenticateToken);
 
 // Calculate the purchase assessment score
 function calculateScore(data) {
@@ -41,6 +45,8 @@ function getRecommendation(score) {
 
 // POST: Submit a purchase assessment
 router.post("/", (req, res) => {
+    const user_id = req.user.user_id;
+
     const {
         product_id,
         necessity,
@@ -50,8 +56,19 @@ router.post("/", (req, res) => {
         budget_fit
     } = req.body;
 
+    // Validate product ID
     if (
-        !product_id ||
+        !Number.isSafeInteger(Number(product_id)) ||
+        Number(product_id) <= 0
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Please select a valid product."
+        });
+    }
+
+    // Validate assessment answers
+    if (
         !necessity ||
         !existing_alternatives ||
         !expected_usage ||
@@ -65,11 +82,32 @@ router.post("/", (req, res) => {
     }
 
     const validValues = {
-        necessity: ["essential", "useful", "nonessential"],
-        existing_alternatives: ["yes", "no"],
-        expected_usage: ["daily", "weekly", "monthly", "rarely"],
-        motivation: ["need", "planned", "sale", "trend", "emotional"],
-        budget_fit: ["yes", "no"]
+        necessity: [
+            "essential",
+            "useful",
+            "nonessential"
+        ],
+        existing_alternatives: [
+            "yes",
+            "no"
+        ],
+        expected_usage: [
+            "daily",
+            "weekly",
+            "monthly",
+            "rarely"
+        ],
+        motivation: [
+            "need",
+            "planned",
+            "sale",
+            "trend",
+            "emotional"
+        ],
+        budget_fit: [
+            "yes",
+            "no"
+        ]
     };
 
     for (const field in validValues) {
@@ -81,28 +119,44 @@ router.post("/", (req, res) => {
         }
     }
 
+    // Calculate score on the server
     const score = calculateScore(req.body);
     const recommendation = getRecommendation(score);
 
+    // Insert assessment only if the product
+    // belongs to the authenticated user
     const sql = `
         INSERT INTO assessments
-        (product_id, necessity, existing_alternatives,
-         expected_usage, motivation, budget_fit,
-         total_score, recommendation)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `;
-
-    db.query(
-        sql,
-        [
+        (
             product_id,
             necessity,
             existing_alternatives,
             expected_usage,
             motivation,
             budget_fit,
-            score,
+            total_score,
             recommendation
+        )
+        SELECT
+            p.product_id,
+            ?, ?, ?, ?, ?, ?, ?
+        FROM products p
+        WHERE p.product_id = ?
+        AND p.user_id = ?
+    `;
+
+    db.query(
+        sql,
+        [
+            necessity,
+            existing_alternatives,
+            expected_usage,
+            motivation,
+            budget_fit,
+            score,
+            recommendation,
+            Number(product_id),
+            user_id
         ],
         (err, result) => {
             if (err) {
@@ -111,6 +165,15 @@ router.post("/", (req, res) => {
                 return res.status(500).json({
                     success: false,
                     message: "Unable to save assessment."
+                });
+            }
+
+            // Product does not exist or belongs
+            // to another user
+            if (result.affectedRows === 0) {
+                return res.status(404).json({
+                    success: false,
+                    message: "Product not found."
                 });
             }
 
@@ -125,9 +188,20 @@ router.post("/", (req, res) => {
     );
 });
 
-// GET: Retrieve assessment history for a user
-router.get("/history/:user_id", (req, res) => {
-    const { user_id } = req.params;
+// GET: Retrieve authenticated user's assessment history
+function getAssessmentHistory(req, res) {
+    const user_id = req.user.user_id;
+
+    // Reject attempts to access another user's history
+    if (
+        req.params.user_id !== undefined &&
+        Number(req.params.user_id) !== user_id
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "You cannot access another user's assessment history."
+        });
+    }
 
     const sql = `
         SELECT
@@ -157,6 +231,12 @@ router.get("/history/:user_id", (req, res) => {
             assessments: results
         });
     });
-});
+}
+
+// New secure endpoint
+router.get("/history", getAssessmentHistory);
+
+// Maintain compatibility with existing frontend URLs
+router.get("/history/:user_id", getAssessmentHistory);
 
 module.exports = router;

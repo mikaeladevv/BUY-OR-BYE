@@ -73,6 +73,7 @@ const recommendations = {
 
 function PurchaseAssessment({
   products = [],
+  token,
   onAssessmentComplete
 }) {
   const [productId, setProductId] = useState('')
@@ -100,6 +101,11 @@ function PurchaseAssessment({
   }
 
   function startAssessment() {
+    if (!token) {
+      setError('Please log in to start an assessment.')
+      return
+    }
+
     if (!selectedProduct) {
       setError('Please select a product first.')
       return
@@ -135,6 +141,12 @@ function PurchaseAssessment({
   async function submitAssessment() {
     if (submitting) return
 
+    // Check authentication token
+    if (!token) {
+      setError('Please log in to submit your assessment.')
+      return
+    }
+
     if (!selectedProduct) {
       setError('Please select a valid product.')
       return
@@ -152,7 +164,8 @@ function PurchaseAssessment({
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
           product_id: Number(productId),
@@ -162,6 +175,13 @@ function PurchaseAssessment({
 
       const data = await response.json()
 
+      // Handle invalid or expired sessions
+      if (response.status === 401) {
+        throw new Error(
+          'Your session is invalid or expired. Please log in again.'
+        )
+      }
+
       if (!response.ok || !data.success) {
         throw new Error(
           data.message || 'Unable to submit assessment.'
@@ -170,7 +190,8 @@ function PurchaseAssessment({
 
       setResult(data)
 
-      // Automatically refresh the assessment history
+      // Automatically refresh assessment history
+      // and behavior insights
       onAssessmentComplete?.()
 
     } catch (err) {

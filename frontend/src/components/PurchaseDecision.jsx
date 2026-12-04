@@ -12,7 +12,7 @@ const statusLabels = {
 
 function PurchaseDecision({
   product,
-  userId = 1,
+  token,
   onDecisionUpdate
 }) {
   const currentStatus =
@@ -52,6 +52,12 @@ function PurchaseDecision({
     setError('')
     setSuccess('')
 
+    // Check authentication token
+    if (!token) {
+      setError('Please log in to save your decision.')
+      return
+    }
+
     const amount = Number(purchasePrice)
 
     if (
@@ -75,10 +81,10 @@ function PurchaseDecision({
         {
           method: 'PATCH',
           headers: {
-            'Content-Type': 'application/json'
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`
           },
           body: JSON.stringify({
-            user_id: userId,
             purchase_status: status,
             purchased_price:
               status === 'purchased'
@@ -89,6 +95,12 @@ function PurchaseDecision({
       )
 
       const data = await response.json()
+
+      if (response.status === 401) {
+        throw new Error(
+          'Your session is invalid or expired. Please log in again.'
+        )
+      }
 
       if (!response.ok || !data.success) {
         throw new Error(

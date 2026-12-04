@@ -5,7 +5,7 @@ import './BehaviorInsights.css'
 const API_URL = 'http://localhost:5000/api/assessments/history'
 
 function BehaviorInsights({
-  userId = 1,
+  token,
   products = [],
   refreshKey = 0
 }) {
@@ -22,12 +22,30 @@ function BehaviorInsights({
         setLoading(true)
         setError('')
 
-        const response = await fetch(
-          `${API_URL}/${userId}`,
-          { signal: controller.signal }
-        )
+        // Check authentication token
+        if (!token) {
+          setAssessments([])
+          throw new Error(
+            'Please log in to view your behavior insights.'
+          )
+        }
+
+        // Retrieve authenticated user's assessments
+        const response = await fetch(API_URL, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+          signal: controller.signal
+        })
 
         const data = await response.json()
+
+        if (response.status === 401) {
+          throw new Error(
+            'Your session is invalid or expired. Please log in again.'
+          )
+        }
 
         if (!response.ok || !data.success) {
           throw new Error(
@@ -35,10 +53,16 @@ function BehaviorInsights({
           )
         }
 
-        setAssessments(data.assessments)
+        if (!controller.signal.aborted) {
+          setAssessments(data.assessments || [])
+        }
 
       } catch (err) {
-        if (err.name !== 'AbortError') {
+        if (
+          err.name !== 'AbortError' &&
+          !controller.signal.aborted
+        ) {
+          setAssessments([])
           setError(err.message)
         }
       } finally {
@@ -52,7 +76,7 @@ function BehaviorInsights({
 
     return () => controller.abort()
 
-  }, [userId, refreshKey])
+  }, [token, refreshKey])
 
   function formatPrice(amount) {
     return `₱${Number(amount).toLocaleString('en-PH', {
@@ -137,11 +161,31 @@ function BehaviorInsights({
   const totalAssessments = assessments.length
 
   const motivationTypes = [
-    { value: 'need', label: 'Necessity', color: '#a5b69b' },
-    { value: 'planned', label: 'Planned Purchase', color: '#c5b19c' },
-    { value: 'sale', label: 'Sale or Discount', color: '#d8b0a0' },
-    { value: 'trend', label: 'Trends', color: '#b98290' },
-    { value: 'emotional', label: 'Emotional Buying', color: '#c997aa' }
+    {
+      value: 'need',
+      label: 'Necessity',
+      color: '#a5b69b'
+    },
+    {
+      value: 'planned',
+      label: 'Planned Purchase',
+      color: '#c5b19c'
+    },
+    {
+      value: 'sale',
+      label: 'Sale or Discount',
+      color: '#d8b0a0'
+    },
+    {
+      value: 'trend',
+      label: 'Trends',
+      color: '#b98290'
+    },
+    {
+      value: 'emotional',
+      label: 'Emotional Buying',
+      color: '#c997aa'
+    }
   ]
 
   const motivations = motivationTypes.map(item => ({

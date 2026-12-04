@@ -4,7 +4,7 @@ import './AssessmentHistory.css'
 
 const API_URL = 'http://localhost:5000/api/assessments/history'
 
-function AssessmentHistory({ userId = 1, refreshKey = 0 }) {
+function AssessmentHistory({ token, refreshKey = 0 }) {
   const [assessments, setAssessments] = useState([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -18,12 +18,30 @@ function AssessmentHistory({ userId = 1, refreshKey = 0 }) {
         setLoading(true)
         setError('')
 
-        const response = await fetch(
-          `${API_URL}/${userId}`,
-          { signal: controller.signal }
-        )
+        // Check authentication token
+        if (!token) {
+          setAssessments([])
+          throw new Error(
+            'Please log in to view your assessment history.'
+          )
+        }
+
+        const response = await fetch(API_URL, {
+          method: 'GET',
+          headers: {
+            Authorization: `Bearer ${token}`
+          },
+          signal: controller.signal
+        })
 
         const data = await response.json()
+
+        // Handle invalid or expired sessions
+        if (response.status === 401) {
+          throw new Error(
+            'Your session is invalid or expired. Please log in again.'
+          )
+        }
 
         if (!response.ok || !data.success) {
           throw new Error(
@@ -31,9 +49,16 @@ function AssessmentHistory({ userId = 1, refreshKey = 0 }) {
           )
         }
 
-        setAssessments(data.assessments)
+        if (!controller.signal.aborted) {
+          setAssessments(data.assessments || [])
+        }
+
       } catch (err) {
-        if (err.name !== 'AbortError') {
+        if (
+          err.name !== 'AbortError' &&
+          !controller.signal.aborted
+        ) {
+          setAssessments([])
           setError(err.message)
         }
       } finally {
@@ -46,7 +71,7 @@ function AssessmentHistory({ userId = 1, refreshKey = 0 }) {
     fetchHistory()
 
     return () => controller.abort()
-  }, [userId, refreshKey])
+  }, [token, refreshKey])
 
   const buyCount = assessments.filter(
     item => item.recommendation === 'BUY IT'
