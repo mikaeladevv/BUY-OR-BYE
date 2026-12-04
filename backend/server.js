@@ -8,7 +8,7 @@ const db = require("./config/db");
 const assessmentRoutes = require("./routes/assessmentRoutes");
 const productRoutes = require("./routes/productRoutes");
 const budgetRoutes = require("./routes/budgetRoutes");
-
+const waitingRoutes = require("./routes/waitingRoutes");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -22,6 +22,7 @@ app.use(express.json());
 app.use("/api/products", productRoutes);
 app.use("/api/assessments", assessmentRoutes);
 app.use("/api/budgets", budgetRoutes);
+app.use("/api/waiting", waitingRoutes);
 
 // Home route
 app.get("/", (req, res) => {

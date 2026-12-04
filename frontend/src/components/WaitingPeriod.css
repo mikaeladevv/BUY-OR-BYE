@@ -1,0 +1,289 @@
+
+.waiting-section {
+  background: #fffaf6;
+  border: 1px solid #eadbd4;
+  border-radius: 22px;
+  padding: 28px;
+  margin-top: 28px;
+  color: #76594f;
+}
+
+.waiting-section h2,
+.waiting-section h3 {
+  font-family: 'Playfair Display', serif;
+}
+
+.waiting-section h2 {
+  font-size: 28px;
+  margin: 8px 0;
+}
+
+.wp-eyebrow {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  color: #b98290;
+}
+
+.wp-subtitle {
+  font-size: 13px;
+  color: #967c71;
+  margin-bottom: 22px;
+}
+
+.wp-form,
+.wp-reflection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: #fff;
+  border: 1px solid #eadbd4;
+  border-radius: 16px;
+  padding: 20px;
+  margin: 16px 0;
+}
+
+.waiting-section label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.waiting-section select,
+.waiting-section input,
+.waiting-section textarea {
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #eadbd4;
+  border-radius: 10px;
+  background: #fffaf6;
+  color: #76594f;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.wp-button,
+.wp-secondary {
+  padding: 12px 16px;
+  border-radius: 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.wp-button {
+  background: #b98290;
+  border: 1px solid #b98290;
+  color: white;
+  margin-top: 8px;
+}
+
+.wp-button:hover {
+  background: #a46f7d;
+}
+
+.wp-secondary {
+  background: transparent;
+  border: 1px solid #dcbac3;
+  color: #a46f7d;
+  margin-top: 8px;
+}
+
+.waiting-section button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.wp-section-title {
+  margin: 24px 0 16px;
+}
+
+.wp-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.wp-card {
+  background: #f8e9ed;
+  border: 1px solid #eadbd4;
+  border-radius: 16px;
+  padding: 20px;
+  min-width: 0;
+}
+
+.wp-card h3 {
+  margin: 12px 0 8px;
+}
+
+.wp-card p {
+  font-size: 13px;
+  line-height: 1.6;
+  margin: 10px 0;
+}
+
+.wp-card button {
+  width: 100%;
+}
+
+.wp-tag {
+  display: inline-block;
+  background: #f1e4db;
+  color: #967c71;
+  border-radius: 20px;
+  padding: 7px 12px;
+  font-size: 11px;
+  text-transform: capitalize;
+}
+
+.wp-countdown {
+  font-size: clamp(18px, 2vw, 26px);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  margin: 18px 0;
+}
+
+.wp-progress {
+  height: 9px;
+  background: #eadbd4;
+  border-radius: 20px;
+  overflow: hidden;
+  margin: 10px 0;
+}
+
+.wp-progress > div {
+  height: 100%;
+  background: #b98290;
+  border-radius: 20px;
+  transition: width 0.3s;
+}
+
+.waiting-section small {
+  color: #967c71;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.wp-insights {
+  border-top: 1px solid #eadbd4;
+  margin-top: 30px;
+  padding-top: 28px;
+}
+
+.wp-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.wp-stat {
+  background: #f3dfe4;
+  border-radius: 14px;
+  padding: 18px;
+  min-width: 0;
+}
+
+.wp-stat p {
+  font-size: 12px;
+  margin-bottom: 10px;
+}
+
+.wp-stat strong {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+
+.wp-green {
+  background: #e8efe4;
+  color: #65765d;
+}
+
+.wp-chart-row {
+  margin: 16px 0;
+}
+
+.wp-chart-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+}
+
+.wp-personal-insight {
+  background: #f1e4db;
+  padding: 18px;
+  border-radius: 14px;
+  margin: 20px 0 12px;
+}
+
+.wp-personal-insight p {
+  font-size: 13px;
+  line-height: 1.7;
+  margin-top: 8px;
+}
+
+.wp-history {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  background: white;
+  border: 1px solid #eadbd4;
+  padding: 16px;
+  border-radius: 12px;
+  margin-bottom: 10px;
+}
+
+.wp-history p {
+  font-size: 12px;
+  color: #967c71;
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+
+.wp-history > div {
+  min-width: 0;
+}
+
+.wp-empty {
+  text-align: center;
+  padding: 24px;
+  background: #f7ede8;
+  border-radius: 14px;
+  font-size: 13px;
+  color: #967c71;
+}
+
+.wp-error,
+.wp-success {
+  padding: 12px;
+  border-radius: 10px;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+.wp-error {
+  background: #f9e1e1;
+  color: #a34e4e;
+}
+
+.wp-success {
+  background: #e8efe4;
+  color: #65765d;
+}
+
+@media (max-width: 1000px) {
+  .wp-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .waiting-section {
+    padding: 18px;
+  }
+
+  .wp-grid,
+  .wp-stats {
+    grid-template-columns: 1fr;
+  }
+}

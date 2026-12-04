@@ -4,6 +4,7 @@ import AssessmentHistory from './components/AssessmentHistory'
 import PurchaseAssessment from './components/PurchaseAssessment'
 import BudgetManagement from './components/BudgetManagement'
 import PurchaseDecision from './components/PurchaseDecision'
+import WaitingPeriod from './components/WaitingPeriod'
 import './App.css'
 
 const API_URL = 'http://localhost:5000/api/products'
@@ -608,7 +609,19 @@ function App() {
             setHistoryRefresh(previous => previous + 1)
           }
         />
+          {/* WAITING PERIOD AND INSIGHTS */}
+<WaitingPeriod
+  userId={USER_ID}
+  products={products}
+  onDecisionUpdate={() => fetchProducts(false)}
+/>
+<a href="#waiting" className="nav-link">
+  <span>◷</span> Waiting Period
+</a>
 
+<a href="#waiting-insights" className="nav-link">
+  <span>✧</span> Waiting Insights
+</a>
         {/* ASSESSMENT HISTORY */}
         <AssessmentHistory
           userId={USER_ID}
