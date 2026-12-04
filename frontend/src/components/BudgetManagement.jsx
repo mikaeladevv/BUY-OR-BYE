@@ -33,12 +33,7 @@ function BudgetManagement({ userId = 1, products = [] }) {
       }
 
       setBudget(data.budget)
-
-      if (data.budget) {
-        setBudgetInput(data.budget.monthly_budget)
-      } else {
-        setBudgetInput('')
-      }
+      setBudgetInput(data.budget?.monthly_budget ?? '')
 
     } catch (err) {
       setError(err.message)
@@ -106,45 +101,137 @@ function BudgetManagement({ userId = 1, products = [] }) {
     })}`
   }
 
-  const monthlyBudget = Number(budget?.monthly_budget || 0)
+  // ==========================================
+  // MONTHLY BUDGET CALCULATIONS
+  // ==========================================
 
-  const plannedSpending = products.reduce(
-    (total, product) => total + Number(product.price),
+  const now = new Date()
+
+  const budgetMonth = budget
+    ? Number(budget.budget_month) - 1
+    : now.getMonth()
+
+  const budgetYear = budget
+    ? Number(budget.budget_year)
+    : now.getFullYear()
+
+  function isBudgetMonth(dateValue) {
+    if (!dateValue) return false
+
+    const date = new Date(dateValue)
+
+    if (Number.isNaN(date.getTime())) return false
+
+    return (
+      date.getMonth() === budgetMonth &&
+      date.getFullYear() === budgetYear
+    )
+  }
+
+  const monthlyBudget = Number(
+    budget?.monthly_budget || 0
+  )
+
+  // Products still being considered
+  const consideringProducts = products.filter(
+    product =>
+      (product.purchase_status || 'considering') ===
+      'considering'
+  )
+
+  // Products purchased during the budget month
+  const monthlyPurchases = products.filter(
+    product =>
+      product.purchase_status === 'purchased' &&
+      isBudgetMonth(product.decision_date)
+  )
+
+  // Products skipped during the budget month
+  const monthlySkipped = products.filter(
+    product =>
+      product.purchase_status === 'skipped' &&
+      isBudgetMonth(product.decision_date)
+  )
+
+  // Actual amount spent this month
+  const actualSpending = monthlyPurchases.reduce(
+    (total, product) =>
+      total + Number(product.purchased_price || 0),
     0
   )
 
-  const plannedBalance = monthlyBudget - plannedSpending
+  // Total pending wishlist prices
+  const plannedSpending = consideringProducts.reduce(
+    (total, product) =>
+      total + Number(product.price || 0),
+    0
+  )
 
-  const plannedPercentage = monthlyBudget > 0
-    ? (plannedSpending / monthlyBudget) * 100
+  // Potential spending avoided this month
+  const potentialSavings = monthlySkipped.reduce(
+    (total, product) =>
+      total + Number(product.price || 0),
+    0
+  )
+
+  // Available budget after confirmed purchases
+  const remainingBudget =
+    monthlyBudget - actualSpending
+
+  // Expected balance if all pending items are bought
+  const projectedBalance =
+    remainingBudget - plannedSpending
+
+  // Percentage of budget already spent
+  const budgetPercentage = monthlyBudget > 0
+    ? (actualSpending / monthlyBudget) * 100
     : 0
 
-  const selectedProduct = products.find(
+  const isOverBudget = remainingBudget < 0
+
+  const isNearLimit =
+    monthlyBudget > 0 &&
+    budgetPercentage >= 80 &&
+    !isOverBudget
+
+  const progressWidth = monthlyBudget > 0
+    ? Math.min(budgetPercentage, 100)
+    : actualSpending > 0
+      ? 100
+      : 0
+
+  // ==========================================
+  // AFFORDABILITY CALCULATOR
+  // ==========================================
+
+  const selectedProduct = consideringProducts.find(
     product =>
       String(product.product_id) === selectedProductId
   )
 
-  const productPrice = Number(selectedProduct?.price || 0)
+  const productPrice = Number(
+    selectedProduct?.price || 0
+  )
 
-  const fitsBudget = productPrice <= monthlyBudget
+  const fitsBudget =
+    productPrice <= remainingBudget
 
-  const monthName = budget
-    ? new Date(
-        Number(budget.budget_year),
-        Number(budget.budget_month) - 1,
-        1
-      ).toLocaleDateString('en-PH', {
-        month: 'long',
-        year: 'numeric'
-      })
-    : new Date().toLocaleDateString('en-PH', {
-        month: 'long',
-        year: 'numeric'
-      })
+  const balanceAfterPurchase =
+    remainingBudget - productPrice
+
+  const monthName = new Date(
+    budgetYear,
+    budgetMonth,
+    1
+  ).toLocaleDateString('en-PH', {
+    month: 'long',
+    year: 'numeric'
+  })
 
   return (
     <section className="budget-management" id="budget">
 
+      {/* SECTION HEADING */}
       <div className="bm-heading">
         <div>
           <p className="bm-eyebrow">
@@ -164,7 +251,9 @@ function BudgetManagement({ userId = 1, products = [] }) {
           disabled={loading || saving}
           onClick={() => {
             setEditing(!editing)
-            setBudgetInput(budget?.monthly_budget ?? '')
+            setBudgetInput(
+              budget?.monthly_budget ?? ''
+            )
             setError('')
             setSuccess('')
           }}
@@ -189,6 +278,7 @@ function BudgetManagement({ userId = 1, products = [] }) {
         </div>
       )}
 
+      {/* BUDGET FORM */}
       {editing && (
         <form
           className="bm-form"
@@ -216,6 +306,7 @@ function BudgetManagement({ userId = 1, products = [] }) {
             onChange={event =>
               setBudgetInput(event.target.value)
             }
+            disabled={saving}
             required
           />
 
@@ -236,25 +327,33 @@ function BudgetManagement({ userId = 1, products = [] }) {
       ) : budget ? (
         <>
 
+          {/* REMAINING BUDGET */}
           <div className="bm-main-card">
 
             <div className="bm-card-top">
-              <span>MONTHLY SHOPPING LIMIT</span>
+              <span>REMAINING MONTHLY BUDGET</span>
               <span>{monthName}</span>
             </div>
 
-            <h3>{formatPrice(monthlyBudget)}</h3>
+            <h3>{formatPrice(remainingBudget)}</h3>
 
-            <p>Your allocated shopping budget</p>
+            <p>
+              {isOverBudget
+                ? 'You have exceeded your shopping budget.'
+                : 'Available for your next thoughtful purchase.'}
+            </p>
 
             <div className="bm-progress-track">
               <div
-                className="bm-progress-fill"
+                className={`bm-progress-fill ${
+                  isOverBudget
+                    ? 'bm-progress-danger'
+                    : isNearLimit
+                      ? 'bm-progress-warning'
+                      : ''
+                }`}
                 style={{
-                  width: `${Math.min(
-                    plannedPercentage,
-                    100
-                  )}%`
+                  width: `${progressWidth}%`
                 }}
               />
             </div>
@@ -262,71 +361,141 @@ function BudgetManagement({ userId = 1, products = [] }) {
             <div className="bm-progress-info">
               <span>
                 {monthlyBudget > 0
-                  ? `${Math.round(plannedPercentage)}% planned`
-                  : 'Zero budget set'}
+                  ? `${budgetPercentage.toFixed(1)}% spent`
+                  : actualSpending > 0
+                    ? 'Spending exceeds zero budget'
+                    : 'Zero budget set'}
               </span>
 
               <span>
-                {formatPrice(plannedSpending)} in wishlist
+                {formatPrice(actualSpending)} of{' '}
+                {formatPrice(monthlyBudget)}
               </span>
             </div>
 
           </div>
 
-          <div className="bm-stats">
+          {/* FINANCIAL STATISTICS */}
+          <div className="bm-stats bm-advanced-stats">
 
             <div className="bm-stat bm-beige">
-              <span className="bm-stat-icon">♡</span>
+              <span className="bm-stat-icon">₱</span>
               <p>Monthly Budget</p>
               <strong>
                 {formatPrice(monthlyBudget)}
               </strong>
+              <small>Your allocated limit</small>
             </div>
 
             <div className="bm-stat bm-pink">
-              <span className="bm-stat-icon">✿</span>
+              <span className="bm-stat-icon">✓</span>
+              <p>Actual Spending</p>
+              <strong>
+                {formatPrice(actualSpending)}
+              </strong>
+              <small>
+                {monthlyPurchases.length} purchase(s)
+                this month
+              </small>
+            </div>
+
+            <div className="bm-stat bm-beige">
+              <span className="bm-stat-icon">♡</span>
               <p>Planned Spending</p>
               <strong>
                 {formatPrice(plannedSpending)}
               </strong>
+              <small>
+                {consideringProducts.length} pending item(s)
+              </small>
             </div>
 
             <div className="bm-stat bm-green">
               <span className="bm-stat-icon">☁</span>
-              <p>Balance After Wishlist</p>
+              <p>Projected Balance</p>
               <strong>
-                {formatPrice(plannedBalance)}
+                {formatPrice(projectedBalance)}
               </strong>
+              <small>After all pending purchases</small>
+            </div>
+
+            <div className="bm-stat bm-green">
+              <span className="bm-stat-icon">✧</span>
+              <p>Potential Savings</p>
+              <strong>
+                {formatPrice(potentialSavings)}
+              </strong>
+              <small>
+                {monthlySkipped.length} skipped item(s)
+                this month
+              </small>
+            </div>
+
+            <div className="bm-stat bm-pink">
+              <span className="bm-stat-icon">◷</span>
+              <p>Budget Utilization</p>
+              <strong>
+                {monthlyBudget > 0
+                  ? `${budgetPercentage.toFixed(1)}%`
+                  : 'N/A'}
+              </strong>
+              <small>Based on actual purchases</small>
             </div>
 
           </div>
 
-          <div className="bm-notice">
-            <strong>♡ A little reminder</strong>
+          {/* PERSONALIZED BUDGET WARNING */}
+          <div
+            className={`bm-notice ${
+              isOverBudget
+                ? 'bm-notice-danger'
+                : isNearLimit || projectedBalance < 0
+                  ? 'bm-notice-warning'
+                  : 'bm-notice-positive'
+            }`}
+          >
+            <strong>
+              {isOverBudget
+                ? '♡ Your budget needs attention'
+                : isNearLimit
+                  ? '♡ You are approaching your limit'
+                  : projectedBalance < 0
+                    ? '♡ Reconsider your wishlist'
+                    : '♡ A little financial insight'}
+            </strong>
 
             <p>
-              Planned spending represents your wishlist
-              total, not money you have already spent.
-              Actual purchase tracking will be added later.
+              {isOverBudget
+                ? `You have exceeded your monthly budget by ${formatPrice(Math.abs(remainingBudget))}. Consider postponing nonessential purchases.`
+                : isNearLimit
+                  ? `You have already used ${budgetPercentage.toFixed(1)}% of your monthly budget. Be mindful of your next purchases.`
+                  : projectedBalance < 0
+                    ? `Buying all your pending wishlist items would exceed your remaining budget by ${formatPrice(Math.abs(projectedBalance))}. Consider prioritizing essential products.`
+                    : monthlyBudget === 0
+                      ? 'You have set a zero spending budget. Consider postponing paid purchases.'
+                      : 'Your recorded spending is within your monthly budget. Continue making thoughtful purchasing decisions.'}
             </p>
           </div>
 
+          {/* AFFORDABILITY CALCULATOR */}
           <div className="bm-calculator">
 
             <p className="bm-eyebrow">
               BEFORE YOU CHECK OUT
             </p>
 
-            <h3>Does it fit your budget?</h3>
+            <h3>Can I afford it?</h3>
 
             <p>
-              Select a wishlist product to compare its
-              price with your monthly shopping limit.
+              Select a pending wishlist product to
+              compare its price with your remaining
+              monthly budget.
             </p>
 
-            {products.length === 0 ? (
+            {consideringProducts.length === 0 ? (
               <div className="bm-empty">
-                Add a product to your wishlist first.
+                You have no pending wishlist products.
+                Add a product to get started.
               </div>
             ) : (
               <>
@@ -337,16 +506,22 @@ function BudgetManagement({ userId = 1, products = [] }) {
 
                 <select
                   id="budget-product"
-                  value={selectedProductId}
+                  value={
+                    selectedProduct
+                      ? selectedProductId
+                      : ''
+                  }
                   onChange={event =>
-                    setSelectedProductId(event.target.value)
+                    setSelectedProductId(
+                      event.target.value
+                    )
                   }
                 >
                   <option value="">
                     Choose a wishlist product
                   </option>
 
-                  {products.map(product => (
+                  {consideringProducts.map(product => (
                     <option
                       key={product.product_id}
                       value={product.product_id}
@@ -367,22 +542,15 @@ function BudgetManagement({ userId = 1, products = [] }) {
                   >
                     <h4>
                       {fitsBudget
-                        ? '✓ Within your monthly limit'
+                        ? '✓ Within your remaining budget'
                         : '♡ Time to reconsider'}
                     </h4>
 
                     <p>
                       {fitsBudget
-                        ? 'This product costs no more than your monthly budget.'
-                        : 'This product exceeds your monthly shopping budget.'}
+                        ? 'This product fits your remaining shopping budget. Consider its necessity before purchasing.'
+                        : `This purchase would leave you ${formatPrice(Math.abs(balanceAfterPurchase))} over your monthly budget.`}
                     </p>
-
-                    <div className="bm-result-row">
-                      <span>Product price</span>
-                      <strong>
-                        {formatPrice(productPrice)}
-                      </strong>
-                    </div>
 
                     <div className="bm-result-row">
                       <span>Monthly budget</span>
@@ -392,11 +560,30 @@ function BudgetManagement({ userId = 1, products = [] }) {
                     </div>
 
                     <div className="bm-result-row">
-                      <span>Balance after this item alone</span>
+                      <span>Actual spending</span>
                       <strong>
-                        {formatPrice(
-                          monthlyBudget - productPrice
-                        )}
+                        {formatPrice(actualSpending)}
+                      </strong>
+                    </div>
+
+                    <div className="bm-result-row">
+                      <span>Remaining budget</span>
+                      <strong>
+                        {formatPrice(remainingBudget)}
+                      </strong>
+                    </div>
+
+                    <div className="bm-result-row">
+                      <span>Product price</span>
+                      <strong>
+                        {formatPrice(productPrice)}
+                      </strong>
+                    </div>
+
+                    <div className="bm-result-row bm-final-balance">
+                      <span>Balance after purchase</span>
+                      <strong>
+                        {formatPrice(balanceAfterPurchase)}
                       </strong>
                     </div>
 
@@ -411,6 +598,13 @@ function BudgetManagement({ userId = 1, products = [] }) {
             )}
 
           </div>
+
+          <p className="bm-disclaimer">
+            Budget calculations are based on purchases
+            recorded in BUY OR BYE. Potential savings
+            represent avoided spending, not actual
+            deposited savings.
+          </p>
 
         </>
       ) : !error && (
