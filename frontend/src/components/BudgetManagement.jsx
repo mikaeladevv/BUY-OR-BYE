@@ -1,10 +1,10 @@
 
 import { useEffect, useState } from 'react'
 import './BudgetManagement.css'
-
+import { Link } from 'react-router-dom'
 const API_URL = 'http://localhost:5000/api/budgets'
 
-function BudgetManagement({ userId = 1, products = [] }) {
+function BudgetManagement({ token, products = [] }) {
   const [budget, setBudget] = useState(null)
   const [budgetInput, setBudgetInput] = useState('')
   const [editing, setEditing] = useState(false)
@@ -15,16 +15,43 @@ function BudgetManagement({ userId = 1, products = [] }) {
   const [selectedProductId, setSelectedProductId] = useState('')
 
   useEffect(() => {
-    fetchBudget()
-  }, [userId])
+    const controller = new AbortController()
 
-  async function fetchBudget() {
+    fetchBudget(controller.signal)
+
+    return () => controller.abort()
+  }, [token])
+
+  // ==========================================
+  // RETRIEVE AUTHENTICATED USER'S BUDGET
+  // ==========================================
+
+  async function fetchBudget(signal) {
     try {
       setLoading(true)
       setError('')
 
-      const response = await fetch(`${API_URL}/${userId}`)
+      if (!token) {
+        throw new Error(
+          'Please log in to view your monthly budget.'
+        )
+      }
+
+      const response = await fetch(API_URL, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        signal
+      })
+
       const data = await response.json()
+
+      if (response.status === 401) {
+        throw new Error(
+          'Your session is invalid or expired. Please log in again.'
+        )
+      }
 
       if (!response.ok || !data.success) {
         throw new Error(
@@ -32,21 +59,45 @@ function BudgetManagement({ userId = 1, products = [] }) {
         )
       }
 
-      setBudget(data.budget)
-      setBudgetInput(data.budget?.monthly_budget ?? '')
+      if (!signal?.aborted) {
+        setBudget(data.budget)
+        setBudgetInput(
+          data.budget?.monthly_budget ?? ''
+        )
+      }
 
     } catch (err) {
-      setError(err.message)
+      if (
+        err.name !== 'AbortError' &&
+        !signal?.aborted
+      ) {
+        setBudget(null)
+        setBudgetInput('')
+        setError(err.message)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
+
+  // ==========================================
+  // SAVE AUTHENTICATED USER'S BUDGET
+  // ==========================================
 
   async function handleSaveBudget(event) {
     event.preventDefault()
 
     setError('')
     setSuccess('')
+
+    if (!token) {
+      setError(
+        'Please log in to save your monthly budget.'
+      )
+      return
+    }
 
     const amount = Number(budgetInput)
 
@@ -66,15 +117,21 @@ function BudgetManagement({ userId = 1, products = [] }) {
       const response = await fetch(API_URL, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
         },
         body: JSON.stringify({
-          user_id: userId,
           monthly_budget: amount
         })
       })
 
       const data = await response.json()
+
+      if (response.status === 401) {
+        throw new Error(
+          'Your session is invalid or expired. Please log in again.'
+        )
+      }
 
       if (!response.ok || !data.success) {
         throw new Error(
@@ -83,7 +140,9 @@ function BudgetManagement({ userId = 1, products = [] }) {
       }
 
       setEditing(false)
-      setSuccess('Your monthly budget has been saved! ♡')
+      setSuccess(
+        'Your monthly budget has been saved! ♡'
+      )
 
       await fetchBudget()
 
@@ -248,7 +307,7 @@ function BudgetManagement({ userId = 1, products = [] }) {
         <button
           type="button"
           className="bm-primary-button"
-          disabled={loading || saving}
+          disabled={loading || saving || !token}
           onClick={() => {
             setEditing(!editing)
             setBudgetInput(
@@ -313,7 +372,7 @@ function BudgetManagement({ userId = 1, products = [] }) {
           <button
             type="submit"
             className="bm-primary-button"
-            disabled={saving}
+            disabled={saving || !token}
           >
             {saving ? 'Saving...' : 'Save Budget ♡'}
           </button>
@@ -587,9 +646,9 @@ function BudgetManagement({ userId = 1, products = [] }) {
                       </strong>
                     </div>
 
-                    <a href="#assessment">
-                      Take Purchase Assessment →
-                    </a>
+                    <Link to="/assessment">
+  Take Purchase Assessment →
+</Link>
 
                   </div>
                 )}

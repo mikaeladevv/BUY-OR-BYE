@@ -1,4 +1,4 @@
-
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import './PurchaseAssessment.css'
 
@@ -238,7 +238,7 @@ function PurchaseAssessment({
               <span>♡</span>
               <p>Your wishlist is empty.</p>
               <p>Add a product before starting an assessment.</p>
-              <a href="#wishlist">Go to wishlist</a>
+             <Link to="/wishlist">Go to wishlist</Link>
             </div>
           ) : (
             <>

@@ -5,7 +5,7 @@ import './WaitingPeriod.css'
 const API_URL = 'http://localhost:5000/api/waiting'
 
 function WaitingPeriod({
-  userId = 1,
+  token,
   products = [],
   onDecisionUpdate
 }) {
@@ -22,56 +22,119 @@ function WaitingPeriod({
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
 
+  // ==========================================
+  // LOAD WAITING PERIODS AND START COUNTDOWN
+  // ==========================================
+
   useEffect(() => {
-    fetchPeriods()
+    const controller = new AbortController()
+
+    fetchPeriods(controller.signal)
 
     const timer = setInterval(() => {
       setNow(Date.now())
     }, 1000)
 
-    return () => clearInterval(timer)
-  }, [userId])
+    return () => {
+      controller.abort()
+      clearInterval(timer)
+    }
+  }, [token])
 
-  async function fetchPeriods() {
+  // ==========================================
+  // RETRIEVE AUTHENTICATED USER'S RECORDS
+  // ==========================================
+
+  async function fetchPeriods(signal) {
     try {
-      const response = await fetch(
-        `${API_URL}/${userId}`
-      )
+      setLoading(true)
+      setError('')
+
+      if (!token) {
+        throw new Error(
+          'Please log in to view your waiting periods.'
+        )
+      }
+
+      const response = await fetch(API_URL, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${token}`
+        },
+        signal
+      })
 
       const data = await response.json()
 
+      if (response.status === 401) {
+        throw new Error(
+          'Your session is invalid or expired. Please log in again.'
+        )
+      }
+
       if (!response.ok || !data.success) {
-        throw new Error(data.message)
+        throw new Error(
+          data.message || 'Unable to retrieve waiting periods.'
+        )
       }
 
       const receivedAt = Date.now()
 
-      setPeriods(data.waiting_periods.map(period => ({
-        ...period,
-        deadline:
-          receivedAt +
-          Number(period.remaining_seconds) * 1000
-      })))
+      if (!signal?.aborted) {
+        setPeriods(
+          (data.waiting_periods || []).map(period => ({
+            ...period,
+            deadline:
+              receivedAt +
+              Number(period.remaining_seconds) * 1000
+          }))
+        )
 
-      setNow(receivedAt)
+        setNow(receivedAt)
+      }
 
     } catch (err) {
-      setError(err.message)
+      if (
+        err.name !== 'AbortError' &&
+        !signal?.aborted
+      ) {
+        setPeriods([])
+        setError(err.message)
+      }
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
   }
 
+  // ==========================================
+  // AUTHENTICATED API REQUESTS
+  // ==========================================
+
   async function sendRequest(url, method, body) {
+    if (!token) {
+      throw new Error(
+        'Please log in to continue.'
+      )
+    }
+
     const response = await fetch(url, {
       method,
       headers: {
-        'Content-Type': 'application/json'
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
       },
       body: JSON.stringify(body)
     })
 
     const data = await response.json()
+
+    if (response.status === 401) {
+      throw new Error(
+        'Your session is invalid or expired. Please log in again.'
+      )
+    }
 
     if (!response.ok || !data.success) {
       throw new Error(
@@ -82,22 +145,48 @@ function WaitingPeriod({
     return data
   }
 
+  // ==========================================
+  // START WAITING PERIOD
+  // ==========================================
+
   async function startWaiting(event) {
     event.preventDefault()
 
     setError('')
     setSuccess('')
+
+    if (!token) {
+      setError('Please log in to continue.')
+      return
+    }
+
+    if (
+      !eligibleProducts.some(
+        product =>
+          String(product.product_id) === productId
+      )
+    ) {
+      setError('Please select a valid pending product.')
+      return
+    }
+
+    if (![24, 72, 168].includes(Number(duration))) {
+      setError('Please select a valid waiting duration.')
+      return
+    }
+
     setSaving(true)
 
     try {
       await sendRequest(API_URL, 'POST', {
-        user_id: userId,
         product_id: Number(productId),
         duration_hours: Number(duration)
       })
 
       setProductId('')
-      setSuccess('Your waiting period has started! ♡')
+      setSuccess(
+        'Your waiting period has started! ♡'
+      )
 
       await fetchPeriods()
 
@@ -108,6 +197,10 @@ function WaitingPeriod({
     }
   }
 
+  // ==========================================
+  // OPEN REFLECTION FORM
+  // ==========================================
+
   function openReflection(period) {
     setReflectingId(period.waiting_id)
     setOutcome('considering')
@@ -117,30 +210,73 @@ function WaitingPeriod({
     setSuccess('')
   }
 
+  // ==========================================
+  // COMPLETE WAITING PERIOD
+  // ==========================================
+
   async function completeWaiting(event, period) {
     event.preventDefault()
 
-    setSaving(true)
     setError('')
     setSuccess('')
+
+    if (!token) {
+      setError('Please log in to continue.')
+      return
+    }
+
+    if (remainingSeconds(period) > 0) {
+      setError(
+        'Your waiting period is not finished yet.'
+      )
+      return
+    }
+
+    if (
+      !['purchased', 'skipped', 'considering']
+        .includes(outcome)
+    ) {
+      setError('Please select a valid decision.')
+      return
+    }
+
+    if (outcome === 'purchased') {
+      const amount = Number(purchasePrice)
+
+      if (
+        purchasePrice == null ||
+        String(purchasePrice).trim() === '' ||
+        !Number.isFinite(amount) ||
+        amount < 0 ||
+        amount > 99999999.99
+      ) {
+        setError(
+          'Please enter a valid purchase price.'
+        )
+        return
+      }
+    }
+
+    setSaving(true)
 
     try {
       await sendRequest(
         `${API_URL}/${period.waiting_id}/complete`,
         'PATCH',
         {
-          user_id: userId,
           outcome,
-          reflection,
+          reflection: reflection.trim(),
           purchased_price:
             outcome === 'purchased'
-              ? purchasePrice
+              ? Number(purchasePrice)
               : null
         }
       )
 
       setReflectingId(null)
-      setSuccess('Your reflection has been saved! ♡')
+      setSuccess(
+        'Your reflection has been saved! ♡'
+      )
 
       await fetchPeriods()
       await onDecisionUpdate?.()
@@ -152,7 +288,16 @@ function WaitingPeriod({
     }
   }
 
+  // ==========================================
+  // CANCEL WAITING PERIOD
+  // ==========================================
+
   async function cancelWaiting(period) {
+    if (!token) {
+      setError('Please log in to continue.')
+      return
+    }
+
     if (!window.confirm('Cancel this waiting period?')) {
       return
     }
@@ -165,7 +310,7 @@ function WaitingPeriod({
       await sendRequest(
         `${API_URL}/${period.waiting_id}/cancel`,
         'PATCH',
-        { user_id: userId }
+        {}
       )
 
       setReflectingId(null)
@@ -179,6 +324,10 @@ function WaitingPeriod({
       setSaving(false)
     }
   }
+
+  // ==========================================
+  // FORMATTING HELPERS
+  // ==========================================
 
   function formatPrice(amount) {
     return `₱${Number(amount).toLocaleString('en-PH', {
@@ -200,12 +349,16 @@ function WaitingPeriod({
     const minutes = Math.floor((seconds % 3600) / 60)
     const secs = seconds % 60
 
-    const pad = value => String(value).padStart(2, '0')
+    const pad = value =>
+      String(value).padStart(2, '0')
 
     return `${days}d ${pad(hours)}h ${pad(minutes)}m ${pad(secs)}s`
   }
 
-  // Waiting period statistics
+  // ==========================================
+  // WAITING PERIOD STATISTICS
+  // ==========================================
+
   const activePeriods = periods.filter(
     period => period.status === 'active'
   )
@@ -229,15 +382,27 @@ function WaitingPeriod({
   // Count unique skipped products for potential savings
   const uniqueSkipped = [
     ...new Map(
-      skippedPeriods
-        .filter(period => period.purchase_status === 'skipped')
+      [...skippedPeriods]
+        .reverse()
+        .filter(period => {
+          const currentProduct = products.find(
+            product =>
+              Number(product.product_id) ===
+              Number(period.product_id)
+          )
+
+          return (
+            currentProduct?.purchase_status ??
+            period.purchase_status
+          ) === 'skipped'
+        })
         .map(period => [period.product_id, period])
     ).values()
   ]
 
   const potentialSavings = uniqueSkipped.reduce(
     (total, period) =>
-      total + Number(period.original_price),
+      total + Number(period.original_price || 0),
     0
   )
 
@@ -250,7 +415,8 @@ function WaitingPeriod({
 
   const eligibleProducts = products.filter(
     product =>
-      product.purchase_status === 'considering' &&
+      (product.purchase_status || 'considering') ===
+      'considering' &&
       !activePeriods.some(
         period =>
           Number(period.product_id) ===
@@ -261,7 +427,10 @@ function WaitingPeriod({
   return (
     <section className="waiting-section" id="waiting">
 
-      <p className="wp-eyebrow">GOOD THINGS CAN WAIT</p>
+      <p className="wp-eyebrow">
+        GOOD THINGS CAN WAIT
+      </p>
+
       <h2>My Waiting Period</h2>
 
       <p className="wp-subtitle">
@@ -269,14 +438,19 @@ function WaitingPeriod({
       </p>
 
       {error && (
-        <div className="wp-error">{error}</div>
+        <div className="wp-error" role="alert">
+          {error}
+        </div>
       )}
 
       {success && (
-        <div className="wp-success">{success}</div>
+        <div className="wp-success" role="status">
+          {success}
+        </div>
       )}
 
       {/* START WAITING PERIOD */}
+
       <form
         className="wp-form"
         onSubmit={startWaiting}
@@ -291,9 +465,12 @@ function WaitingPeriod({
           id="waiting-product"
           value={productId}
           onChange={e => setProductId(e.target.value)}
+          disabled={saving || loading || !token}
           required
         >
-          <option value="">Select a pending product</option>
+          <option value="">
+            Select a pending product
+          </option>
 
           {eligibleProducts.map(product => (
             <option
@@ -314,21 +491,40 @@ function WaitingPeriod({
           id="waiting-duration"
           value={duration}
           onChange={e => setDuration(e.target.value)}
+          disabled={saving || loading || !token}
         >
-          <option value="24">24 hours — A little pause</option>
-          <option value="72">3 days — Think twice</option>
-          <option value="168">7 days — Take your time</option>
+          <option value="24">
+            24 hours — A little pause
+          </option>
+
+          <option value="72">
+            3 days — Think twice
+          </option>
+
+          <option value="168">
+            7 days — Take your time
+          </option>
         </select>
 
         <button
+          type="submit"
           className="wp-button"
-          disabled={saving || loading || !eligibleProducts.length}
+          disabled={
+            saving ||
+            loading ||
+            !token ||
+            !productId ||
+            !eligibleProducts.length
+          }
         >
-          Start Waiting Period ♡
+          {saving
+            ? 'Please wait...'
+            : 'Start Waiting Period ♡'}
         </button>
       </form>
 
       {/* ACTIVE WAITING PERIODS */}
+
       <h3 className="wp-section-title">
         Your active waiting periods
       </h3>
@@ -337,16 +533,29 @@ function WaitingPeriod({
         <p>Loading waiting periods...</p>
       ) : activePeriods.length === 0 ? (
         <div className="wp-empty">
-          No active waiting periods yet.
+          {error
+            ? 'Unable to display waiting periods.'
+            : 'No active waiting periods yet.'}
         </div>
       ) : (
         <div className="wp-grid">
+
           {activePeriods.map(period => {
             const seconds = remainingSeconds(period)
             const finished = seconds === 0
 
+            const currentProduct = products.find(
+              product =>
+                Number(product.product_id) ===
+                Number(period.product_id)
+            )
+
+            const currentStatus =
+              currentProduct?.purchase_status ??
+              period.purchase_status
+
             const decisionChanged =
-              period.purchase_status !== 'considering'
+              currentStatus !== 'considering'
 
             const progress = Math.min(
               100,
@@ -370,7 +579,9 @@ function WaitingPeriod({
 
                 <h3>{period.product_name}</h3>
 
-                <p>{formatPrice(period.original_price)}</p>
+                <p>
+                  {formatPrice(period.original_price)}
+                </p>
 
                 <div className="wp-countdown">
                   {finished
@@ -379,7 +590,9 @@ function WaitingPeriod({
                 </div>
 
                 <div className="wp-progress">
-                  <div style={{ width: `${progress}%` }} />
+                  <div
+                    style={{ width: `${progress}%` }}
+                  />
                 </div>
 
                 <small>
@@ -393,8 +606,9 @@ function WaitingPeriod({
                   </p>
                 ) : finished ? (
                   <button
+                    type="button"
                     className="wp-button"
-                    disabled={saving}
+                    disabled={saving || !token}
                     onClick={() => openReflection(period)}
                   >
                     Reflect on My Decision
@@ -407,18 +621,22 @@ function WaitingPeriod({
                 )}
 
                 <button
+                  type="button"
                   className="wp-secondary"
-                  disabled={saving}
+                  disabled={saving || !token}
                   onClick={() => cancelWaiting(period)}
                 >
                   Cancel Waiting Period
                 </button>
 
                 {reflectingId === period.waiting_id &&
-                  !decisionChanged && (
+                  !decisionChanged &&
+                  finished && (
                   <form
                     className="wp-reflection"
-                    onSubmit={e => completeWaiting(e, period)}
+                    onSubmit={e =>
+                      completeWaiting(e, period)
+                    }
                   >
                     <h3>Do you still want it?</h3>
 
@@ -426,14 +644,19 @@ function WaitingPeriod({
 
                     <select
                       value={outcome}
-                      onChange={e => setOutcome(e.target.value)}
+                      disabled={saving}
+                      onChange={e =>
+                        setOutcome(e.target.value)
+                      }
                     >
                       <option value="considering">
                         I need more time
                       </option>
+
                       <option value="purchased">
                         I have purchased it
                       </option>
+
                       <option value="skipped">
                         I no longer want it
                       </option>
@@ -441,13 +664,17 @@ function WaitingPeriod({
 
                     {outcome === 'purchased' && (
                       <>
-                        <label>Actual purchase price (₱)</label>
+                        <label>
+                          Actual purchase price (₱)
+                        </label>
+
                         <input
                           type="number"
                           min="0"
                           max="99999999.99"
                           step="0.01"
                           value={purchasePrice}
+                          disabled={saving}
                           onChange={e =>
                             setPurchasePrice(e.target.value)
                           }
@@ -456,11 +683,14 @@ function WaitingPeriod({
                       </>
                     )}
 
-                    <label>What changed after waiting?</label>
+                    <label>
+                      What changed after waiting?
+                    </label>
 
                     <textarea
                       rows="3"
                       value={reflection}
+                      disabled={saving}
                       onChange={e =>
                         setReflection(e.target.value)
                       }
@@ -469,31 +699,42 @@ function WaitingPeriod({
                     />
 
                     <button
+                      type="submit"
                       className="wp-button"
-                      disabled={saving}
+                      disabled={saving || !token}
                     >
-                      Save Reflection ♡
+                      {saving
+                        ? 'Saving...'
+                        : 'Save Reflection ♡'}
                     </button>
 
                     <button
                       type="button"
                       className="wp-secondary"
                       disabled={saving}
-                      onClick={() => setReflectingId(null)}
+                      onClick={() =>
+                        setReflectingId(null)
+                      }
                     >
                       Close
                     </button>
+
                   </form>
                 )}
 
               </article>
             )
           })}
+
         </div>
       )}
 
       {/* WAITING PERIOD INSIGHTS */}
-      <div className="wp-insights" id="waiting-insights">
+
+      <div
+        className="wp-insights"
+        id="waiting-insights"
+      >
 
         <p className="wp-eyebrow">
           YOUR MINDFUL SHOPPING JOURNEY
@@ -501,120 +742,146 @@ function WaitingPeriod({
 
         <h2>Waiting Period Insights</h2>
 
-        <div className="wp-stats">
-
-          <div className="wp-stat">
-            <p>Completed Reflections</p>
-            <strong>{completedPeriods.length}</strong>
-          </div>
-
-          <div className="wp-stat">
-            <p>Skipped Outcomes</p>
-            <strong>{skippedPeriods.length}</strong>
-          </div>
-
-          <div className="wp-stat wp-green">
-            <p>Potential Savings</p>
-            <strong>{formatPrice(potentialSavings)}</strong>
-          </div>
-
-          <div className="wp-stat wp-green">
-            <p>Purchase Avoidance Rate</p>
-            <strong>
-              {completedPeriods.length
-                ? `${avoidanceRate}%`
-                : 'N/A'}
-            </strong>
-          </div>
-
-        </div>
-
-        <h3>Your decisions after waiting</h3>
-
-        {[
-          {
-            label: 'Skipped',
-            count: skippedPeriods.length,
-            color: '#b98290'
-          },
-          {
-            label: 'Purchased',
-            count: purchasedPeriods.length,
-            color: '#a5b69b'
-          },
-          {
-            label: 'Still Considering',
-            count: consideringPeriods.length,
-            color: '#cfb49b'
-          }
-        ].map(item => (
-          <div className="wp-chart-row" key={item.label}>
-            <div className="wp-chart-label">
-              <span>{item.label}</span>
-              <strong>{item.count}</strong>
-            </div>
-
-            <div className="wp-progress">
-              <div style={{
-                width: `${
-                  completedPeriods.length
-                    ? item.count /
-                      completedPeriods.length * 100
-                    : 0
-                }%`,
-                background: item.color
-              }} />
-            </div>
-          </div>
-        ))}
-
-        <div className="wp-personal-insight">
-          <strong>♡ Your personal insight</strong>
-
-          <p>
-            {completedPeriods.length === 0
-              ? 'Complete your first waiting period to discover your shopping behavior.'
-              : `You chose not to purchase in ${avoidanceRate}% of your completed waiting period reflections. Reviewing your decisions may help you understand your shopping habits.`}
-          </p>
-        </div>
-
-        <small>
-          Insights describe recorded decisions.
-          Potential savings are not actual deposited
-          savings or proof that waiting caused the outcome.
-        </small>
-
-        {/* REFLECTION HISTORY */}
-        <h3 className="wp-section-title">
-          Your reflection history
-        </h3>
-
-        {completedPeriods.length === 0 ? (
+        {loading ? (
+          <p>Preparing your waiting insights...</p>
+        ) : error && periods.length === 0 ? (
           <div className="wp-empty">
-            No completed reflections yet.
+            Unable to display waiting insights.
           </div>
-        ) : completedPeriods.map(period => (
-          <div
-            className="wp-history"
-            key={period.waiting_id}
-          >
-            <div>
-              <strong>{period.product_name}</strong>
+        ) : (
+          <>
+
+            <div className="wp-stats">
+
+              <div className="wp-stat">
+                <p>Completed Reflections</p>
+                <strong>
+                  {completedPeriods.length}
+                </strong>
+              </div>
+
+              <div className="wp-stat">
+                <p>Skipped Outcomes</p>
+                <strong>
+                  {skippedPeriods.length}
+                </strong>
+              </div>
+
+              <div className="wp-stat wp-green">
+                <p>Potential Savings</p>
+                <strong>
+                  {formatPrice(potentialSavings)}
+                </strong>
+              </div>
+
+              <div className="wp-stat wp-green">
+                <p>Purchase Avoidance Rate</p>
+                <strong>
+                  {completedPeriods.length
+                    ? `${avoidanceRate}%`
+                    : 'N/A'}
+                </strong>
+              </div>
+
+            </div>
+
+            <h3>Your decisions after waiting</h3>
+
+            {[
+              {
+                label: 'Skipped',
+                count: skippedPeriods.length,
+                color: '#b98290'
+              },
+              {
+                label: 'Purchased',
+                count: purchasedPeriods.length,
+                color: '#a5b69b'
+              },
+              {
+                label: 'Still Considering',
+                count: consideringPeriods.length,
+                color: '#cfb49b'
+              }
+            ].map(item => (
+              <div
+                className="wp-chart-row"
+                key={item.label}
+              >
+                <div className="wp-chart-label">
+                  <span>{item.label}</span>
+                  <strong>{item.count}</strong>
+                </div>
+
+                <div className="wp-progress">
+                  <div
+                    style={{
+                      width: `${
+                        completedPeriods.length
+                          ? item.count /
+                            completedPeriods.length * 100
+                          : 0
+                      }%`,
+                      background: item.color
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+
+            <div className="wp-personal-insight">
+              <strong>♡ Your personal insight</strong>
 
               <p>
-                {period.duration_hours / 24} day(s) of waiting
-              </p>
-
-              <p>
-                {period.reflection || 'No written reflection.'}
+                {completedPeriods.length === 0
+                  ? 'Complete your first waiting period to discover your shopping behavior.'
+                  : `You chose to skip the purchase in ${avoidanceRate}% of your completed waiting period reflections. Reviewing your decisions may help you understand your shopping habits.`}
               </p>
             </div>
 
-            <span className="wp-tag">
-              {period.outcome}
-            </span>
-          </div>
-        ))}
+            <small>
+              Insights describe recorded decisions.
+              Potential savings are not actual deposited
+              savings or proof that waiting caused the outcome.
+            </small>
+
+            {/* REFLECTION HISTORY */}
+
+            <h3 className="wp-section-title">
+              Your reflection history
+            </h3>
+
+            {completedPeriods.length === 0 ? (
+              <div className="wp-empty">
+                No completed reflections yet.
+              </div>
+            ) : completedPeriods.map(period => (
+              <div
+                className="wp-history"
+                key={period.waiting_id}
+              >
+                <div>
+                  <strong>{period.product_name}</strong>
+
+                  <p>
+                    {period.duration_hours / 24} day(s)
+                    of waiting
+                  </p>
+
+                  <p>
+                    {period.reflection ||
+                      'No written reflection.'}
+                  </p>
+                </div>
+
+                <span className="wp-tag">
+                  {period.outcome}
+                </span>
+              </div>
+            ))}
+
+          </>
+        )}
 
       </div>
 

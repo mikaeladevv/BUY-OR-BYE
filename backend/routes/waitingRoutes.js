@@ -2,6 +2,13 @@
 const express = require("express");
 const router = express.Router();
 const db = require("../config/db");
+const authenticateToken = require("../middleware/authMiddleware");
+
+// ==========================================
+// PROTECT ALL WAITING PERIOD ROUTES
+// ==========================================
+
+router.use(authenticateToken);
 
 const query = (sql, params = []) =>
     new Promise((resolve, reject) => {
@@ -11,8 +18,24 @@ const query = (sql, params = []) =>
         });
     });
 
-// GET: Retrieve user's waiting periods
-router.get("/:user_id", async (req, res) => {
+// ==========================================
+// GET: RETRIEVE USER'S WAITING PERIODS
+// ==========================================
+
+async function getWaitingPeriods(req, res) {
+    const user_id = req.user.user_id;
+
+    // Prevent access to another user's records
+    if (
+        req.params.user_id !== undefined &&
+        Number(req.params.user_id) !== user_id
+    ) {
+        return res.status(403).json({
+            success: false,
+            message: "You cannot access another user's waiting periods."
+        });
+    }
+
     try {
         const results = await query(`
             SELECT w.*, p.product_name, p.category,
@@ -27,36 +50,54 @@ router.get("/:user_id", async (req, res) => {
                 ON w.product_id = p.product_id
             WHERE p.user_id = ?
             ORDER BY w.waiting_id DESC
-        `, [req.params.user_id]);
+        `, [user_id]);
 
         res.json({
             success: true,
             waiting_periods: results
         });
+
     } catch (err) {
-        console.error(err);
+        console.error("Waiting period retrieval error:", err);
+
         res.status(500).json({
             success: false,
             message: "Unable to retrieve waiting periods."
         });
     }
-});
+}
 
-// POST: Start a waiting period
+// New authenticated endpoint
+router.get("/", getWaitingPeriods);
+
+// Protected legacy endpoint
+router.get("/:user_id", getWaitingPeriods);
+
+// ==========================================
+// POST: START A WAITING PERIOD
+// ==========================================
+
 router.post("/", async (req, res) => {
+    const user_id = req.user.user_id;
+
     const {
-        user_id,
         product_id,
         duration_hours
-    } = req.body;
+    } = req.body || {};
 
+    const productId = Number(product_id);
     const duration = Number(duration_hours);
 
+    // Validate product ID and waiting duration
     if (
-        !Number.isInteger(Number(user_id)) ||
-        Number(user_id) <= 0 ||
-        !Number.isInteger(Number(product_id)) ||
-        Number(product_id) <= 0 ||
+        !["number", "string"].includes(
+            typeof product_id
+        ) ||
+        !Number.isSafeInteger(productId) ||
+        productId <= 0 ||
+        !["number", "string"].includes(
+            typeof duration_hours
+        ) ||
         ![24, 72, 168].includes(duration)
     ) {
         return res.status(400).json({
@@ -66,13 +107,14 @@ router.post("/", async (req, res) => {
     }
 
     try {
+        // Verify product ownership and status
         const products = await query(`
             SELECT *
             FROM products
             WHERE product_id = ?
             AND user_id = ?
             AND purchase_status = 'considering'
-        `, [product_id, user_id]);
+        `, [productId, user_id]);
 
         if (!products.length) {
             return res.status(404).json({
@@ -81,12 +123,16 @@ router.post("/", async (req, res) => {
             });
         }
 
+        // Check for an existing active waiting period
         const existing = await query(`
-            SELECT waiting_id
-            FROM waiting_periods
-            WHERE product_id = ?
-            AND status = 'active'
-        `, [product_id]);
+            SELECT w.waiting_id
+            FROM waiting_periods w
+            INNER JOIN products p
+                ON w.product_id = p.product_id
+            WHERE w.product_id = ?
+            AND p.user_id = ?
+            AND w.status = 'active'
+        `, [productId, user_id]);
 
         if (existing.length) {
             return res.status(409).json({
@@ -95,6 +141,7 @@ router.post("/", async (req, res) => {
             });
         }
 
+        // Verify ownership again during insertion
         const result = await query(`
             INSERT INTO waiting_periods
             (
@@ -103,16 +150,34 @@ router.post("/", async (req, res) => {
                 original_price,
                 ends_at
             )
-            VALUES (
-                ?, ?, ?,
+            SELECT
+                p.product_id,
+                ?,
+                p.price,
                 DATE_ADD(NOW(), INTERVAL ? HOUR)
+            FROM products p
+            WHERE p.product_id = ?
+            AND p.user_id = ?
+            AND p.purchase_status = 'considering'
+            AND NOT EXISTS (
+                SELECT 1
+                FROM waiting_periods w
+                WHERE w.product_id = p.product_id
+                AND w.status = 'active'
             )
         `, [
-            product_id,
             duration,
-            products[0].price,
-            duration
+            duration,
+            productId,
+            user_id
         ]);
+
+        if (!result.affectedRows) {
+            return res.status(409).json({
+                success: false,
+                message: "The product is unavailable or already has an active waiting period."
+            });
+        }
 
         res.status(201).json({
             success: true,
@@ -121,7 +186,8 @@ router.post("/", async (req, res) => {
         });
 
     } catch (err) {
-        console.error(err);
+        console.error("Waiting period creation error:", err);
+
         res.status(500).json({
             success: false,
             message: "Unable to start waiting period."
@@ -129,17 +195,33 @@ router.post("/", async (req, res) => {
     }
 });
 
-// PATCH: Complete waiting period and record reflection
+// ==========================================
+// PATCH: COMPLETE WAITING PERIOD
+// AND RECORD REFLECTION
+// ==========================================
+
 router.patch("/:waiting_id/complete", async (req, res) => {
-    const { waiting_id } = req.params;
+    const user_id = req.user.user_id;
+    const waitingId = Number(req.params.waiting_id);
 
     const {
-        user_id,
         outcome,
         reflection,
         purchased_price
-    } = req.body;
+    } = req.body || {};
 
+    // Validate waiting period ID
+    if (
+        !Number.isSafeInteger(waitingId) ||
+        waitingId <= 0
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid waiting period ID."
+        });
+    }
+
+    // Validate reflection outcome
     if (
         !["purchased", "skipped", "considering"]
             .includes(outcome)
@@ -150,13 +232,34 @@ router.patch("/:waiting_id/complete", async (req, res) => {
         });
     }
 
+    // Validate optional reflection
+    if (
+        reflection !== undefined &&
+        reflection !== null &&
+        typeof reflection !== "string"
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Please enter a valid reflection."
+        });
+    }
+
+    const reflectionText =
+        typeof reflection === "string"
+            ? reflection.trim() || null
+            : null;
+
     let actualPrice = null;
 
+    // Validate actual purchase price
     if (outcome === "purchased") {
         actualPrice = Number(purchased_price);
 
         if (
             purchased_price == null ||
+            !["number", "string"].includes(
+                typeof purchased_price
+            ) ||
             String(purchased_price).trim() === "" ||
             !Number.isFinite(actualPrice) ||
             actualPrice < 0 ||
@@ -167,10 +270,13 @@ router.patch("/:waiting_id/complete", async (req, res) => {
                 message: "Enter a valid purchase price."
             });
         }
+
+        actualPrice = Number(actualPrice.toFixed(2));
     }
 
     try {
         // Update waiting period and product together
+        // Only the authenticated owner can complete it
         const result = await query(`
             UPDATE waiting_periods w
             INNER JOIN products p
@@ -196,12 +302,12 @@ router.patch("/:waiting_id/complete", async (req, res) => {
             AND p.purchase_status = 'considering'
         `, [
             outcome,
-            reflection || null,
+            reflectionText,
             outcome,
             outcome,
             outcome,
             actualPrice,
-            waiting_id,
+            waitingId,
             user_id
         ]);
 
@@ -218,7 +324,8 @@ router.patch("/:waiting_id/complete", async (req, res) => {
         });
 
     } catch (err) {
-        console.error(err);
+        console.error("Reflection saving error:", err);
+
         res.status(500).json({
             success: false,
             message: "Unable to save reflection."
@@ -226,8 +333,25 @@ router.patch("/:waiting_id/complete", async (req, res) => {
     }
 });
 
-// PATCH: Cancel waiting period
+// ==========================================
+// PATCH: CANCEL WAITING PERIOD
+// ==========================================
+
 router.patch("/:waiting_id/cancel", async (req, res) => {
+    const user_id = req.user.user_id;
+    const waitingId = Number(req.params.waiting_id);
+
+    // Validate waiting period ID
+    if (
+        !Number.isSafeInteger(waitingId) ||
+        waitingId <= 0
+    ) {
+        return res.status(400).json({
+            success: false,
+            message: "Invalid waiting period ID."
+        });
+    }
+
     try {
         const result = await query(`
             UPDATE waiting_periods w
@@ -238,8 +362,8 @@ router.patch("/:waiting_id/cancel", async (req, res) => {
             AND p.user_id = ?
             AND w.status = 'active'
         `, [
-            req.params.waiting_id,
-            req.body.user_id
+            waitingId,
+            user_id
         ]);
 
         if (!result.affectedRows) {
@@ -255,7 +379,8 @@ router.patch("/:waiting_id/cancel", async (req, res) => {
         });
 
     } catch (err) {
-        console.error(err);
+        console.error("Waiting period cancellation error:", err);
+
         res.status(500).json({
             success: false,
             message: "Unable to cancel waiting period."
