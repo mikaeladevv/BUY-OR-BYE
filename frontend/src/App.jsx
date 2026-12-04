@@ -23,8 +23,10 @@ import PersonalizedInsights from './pages/PersonalizedInsights'
 import './App.css'
 import './Pages.css'
 
-const API_URL = 'http://localhost:5000/api/products'
-const AUTH_URL = 'http://localhost:5000/api/auth'
+import { API_BASE_URL } from './config/api'
+
+const API_URL = `${API_BASE_URL}/api/products`
+const AUTH_URL = `${API_BASE_URL}/api/auth`
 
 // ==========================================
 // AUTHENTICATION AND SESSION MANAGEMENT

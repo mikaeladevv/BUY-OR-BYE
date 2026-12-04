@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react'
 import './WaitingPeriod.css'
 
-const API_URL = 'http://localhost:5000/api/waiting'
+import { API_BASE_URL } from '../config/api'
+
+const API_URL = `${API_BASE_URL}/api/waiting`
 
 function WaitingPeriod({
   token,

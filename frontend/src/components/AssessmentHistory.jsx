@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react'
 import './AssessmentHistory.css'
 
-const API_URL = 'http://localhost:5000/api/assessments/history'
+import { API_BASE_URL } from '../config/api'
+
+const API_URL = `${API_BASE_URL}/api/assessments/history`
 
 function AssessmentHistory({ token, refreshKey = 0 }) {
   const [assessments, setAssessments] = useState([])

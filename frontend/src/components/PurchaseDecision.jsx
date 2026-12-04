@@ -2,7 +2,9 @@
 import { useState } from 'react'
 import './PurchaseDecision.css'
 
-const API_URL = 'http://localhost:5000/api/products'
+import { API_BASE_URL } from '../config/api'
+
+const API_URL = `${API_BASE_URL}/api/products`
 
 const statusLabels = {
   considering: 'Still Considering',

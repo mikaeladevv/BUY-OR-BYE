@@ -2,7 +2,9 @@
 import { useEffect, useState } from 'react'
 import './BudgetManagement.css'
 import { Link } from 'react-router-dom'
-const API_URL = 'http://localhost:5000/api/budgets'
+import { API_BASE_URL } from '../config/api'
+
+const API_URL = `${API_BASE_URL}/api/budgets`
 
 function BudgetManagement({ token, products = [] }) {
   const [budget, setBudget] = useState(null)

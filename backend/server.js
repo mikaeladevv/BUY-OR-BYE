@@ -1,9 +1,9 @@
-
-require("dotenv").config();
+const path = require("path");
+require("dotenv").config({ path: path.resolve(__dirname, ".env") });
 
 // Validate JWT secret
 if (!process.env.JWT_SECRET) {
-    throw new Error("JWT_SECRET is missing from .env");
+    throw new Error("JWT_SECRET is missing from environment variables");
 }
 
 const express = require("express");
@@ -19,8 +19,22 @@ const waitingRoutes = require("./routes/waitingRoutes");
 const app = express();
 const PORT = process.env.PORT || 5000;
 
+const allowedOrigins = (process.env.CORS_ORIGIN || "http://localhost:5173")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
 app.use(cors({
-    origin: "http://localhost:5173"
+    origin: (origin, callback) => {
+        if (!origin) return callback(null, true);
+        if (allowedOrigins.includes("*") || allowedOrigins.includes(origin)) {
+            return callback(null, true);
+        }
+        if (origin.endsWith(".vercel.app")) {
+            return callback(null, true);
+        }
+        return callback(new Error("Not allowed by CORS"));
+    }
 }));
 
 app.use(express.json());
@@ -60,7 +74,11 @@ app.get("/api/test-db", (req, res) => {
     });
 });
 
-// Start server
-app.listen(PORT, () => {
-    console.log(`BUY OR BYE server running on port ${PORT}`);
-});
+// Start server locally (Vercel imports the Express app as a serverless handler)
+if (require.main === module) {
+    app.listen(PORT, () => {
+        console.log(`BUY OR BYE server running on port ${PORT}`);
+    });
+}
+
+module.exports = app;
