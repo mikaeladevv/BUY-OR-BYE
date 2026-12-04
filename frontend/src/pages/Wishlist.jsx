@@ -27,6 +27,10 @@ function Wishlist({
   const [search, setSearch] = useState('')
   const [formData, setFormData] = useState(initialForm)
 
+  // ==========================================
+  // PRODUCT STATISTICS
+  // ==========================================
+
   const consideringProducts = products.filter(
     product =>
       (product.purchase_status || 'considering') ===
@@ -47,27 +51,45 @@ function Wishlist({
     0
   )
 
+  // ==========================================
+  // FIXED SEARCH AND FILTER
+  // ==========================================
+
+  const searchText = search.trim().toLowerCase()
+
   const filteredProducts = products.filter(product => {
+    const productName = String(
+      product.product_name || ''
+    ).trim().toLowerCase()
+
     const status =
       product.purchase_status || 'considering'
+
+    // Match only the beginning of the product name
+
+    const matchesSearch =
+      searchText === '' ||
+      productName.startsWith(searchText)
 
     const matchesFilter =
       filter === 'all' || status === filter
 
-    const searchText = search.trim().toLowerCase()
-
-    const matchesSearch = [
-      product.product_name,
-      product.category,
-      product.description
-    ].some(value =>
-      String(value || '')
-        .toLowerCase()
-        .includes(searchText)
-    )
-
-    return matchesFilter && matchesSearch
+    return matchesSearch && matchesFilter
   })
+
+  function handleSearchChange(event) {
+    setSearch(event.target.value)
+    setFilter('all')
+  }
+
+  function handleClearSearch() {
+    setSearch('')
+    setFilter('all')
+  }
+
+  // ==========================================
+  // HELPER FUNCTIONS
+  // ==========================================
 
   const formatPrice = amount =>
     `₱${Number(amount).toLocaleString('en-PH', {
@@ -96,13 +118,17 @@ function Wishlist({
     }))
   }
 
+  // ==========================================
+  // ADD PRODUCT
+  // ==========================================
+
   async function handleSubmit(event) {
     event.preventDefault()
 
+    if (saving) return
+
     setError('')
     setSuccess('')
-
-    if (saving) return
 
     if (!token) {
       setError('Please log in to add a product.')
@@ -260,79 +286,7 @@ function Wishlist({
 
       </section>
 
-      {/* WISHLIST OVERVIEW */}
-
-      <section className="wishlist-overview">
-
-        <div className="stats-grid">
-
-          <div className="stat-card pink-card">
-
-            <span className="stat-icon">♡</span>
-
-            <p>TOTAL PRODUCTS</p>
-
-            <h3>
-              {loading ? '—' : products.length}
-            </h3>
-
-            <span>Everything you've saved</span>
-
-          </div>
-
-          <div className="stat-card cream-card">
-
-            <span className="stat-icon">◷</span>
-
-            <p>CONSIDERING</p>
-
-            <h3>
-              {loading
-                ? '—'
-                : consideringProducts.length}
-            </h3>
-
-            <span>Still thinking about these</span>
-
-          </div>
-
-          <div className="stat-card brown-card">
-
-            <span className="stat-icon">₱</span>
-
-            <p>PLANNED SPENDING</p>
-
-            <h3>
-              {loading
-                ? '—'
-                : formatPrice(plannedSpending)}
-            </h3>
-
-            <span>Your potential purchases</span>
-
-          </div>
-
-          <div className="stat-card green-card">
-
-            <span className="stat-icon">✧</span>
-
-            <p>SKIPPED PRODUCTS</p>
-
-            <h3>
-              {loading
-                ? '—'
-                : skippedProducts.length}
-            </h3>
-
-            <span>Thoughtful decisions made</span>
-
-          </div>
-
-        </div>
-
-      </section>
-
-      {/* MAIN WISHLIST SECTION */}
+      {/* SAVED PRODUCTS */}
 
       <section className="content-section" id="wishlist">
 
@@ -541,7 +495,7 @@ function Wishlist({
 
         )}
 
-        {/* SEARCH AND FILTERS */}
+        {/* LIVE PRODUCT NAME SEARCH */}
 
         <div className="wishlist-toolbar">
 
@@ -551,13 +505,26 @@ function Wishlist({
 
             <input
               type="search"
-              aria-label="Search wishlist products"
-              placeholder="Search your wishlist..."
+              name="wishlist-search"
+              aria-label="Search by product name"
+              placeholder="Search by product name..."
               value={search}
-              onChange={event =>
-                setSearch(event.target.value)
-              }
+              onChange={handleSearchChange}
+              autoComplete="off"
             />
+
+            {search && (
+
+              <button
+                type="button"
+                className="text-button"
+                aria-label="Clear search"
+                onClick={handleClearSearch}
+              >
+                Clear
+              </button>
+
+            )}
 
           </div>
 
@@ -627,16 +594,15 @@ function Wishlist({
             <h3>No matching products</h3>
 
             <p>
-              Try another search or change your filter.
+              {searchText
+                ? `No product names match "${search.trim()}".`
+                : 'No products match the selected filter.'}
             </p>
 
             <button
               type="button"
               className="text-button"
-              onClick={() => {
-                setSearch('')
-                setFilter('all')
-              }}
+              onClick={handleClearSearch}
             >
               Show all products
             </button>
@@ -647,7 +613,10 @@ function Wishlist({
 
           <>
 
-            <p className="wishlist-result-count">
+            <p
+              className="wishlist-result-count"
+              aria-live="polite"
+            >
 
               Showing {filteredProducts.length} of{' '}
               {products.length} products
@@ -724,6 +693,81 @@ function Wishlist({
           </>
 
         )}
+
+      </section>
+
+      {/* WISHLIST STATISTICS */}
+
+      <section
+        className="wishlist-overview"
+        style={{ marginTop: '28px' }}
+      >
+
+        <div className="stats-grid">
+
+          <div className="stat-card pink-card">
+
+            <span className="stat-icon">♡</span>
+
+            <p>TOTAL PRODUCTS</p>
+
+            <h3>
+              {loading ? '—' : products.length}
+            </h3>
+
+            <span>Everything you've saved</span>
+
+          </div>
+
+          <div className="stat-card cream-card">
+
+            <span className="stat-icon">◷</span>
+
+            <p>CONSIDERING</p>
+
+            <h3>
+              {loading
+                ? '—'
+                : consideringProducts.length}
+            </h3>
+
+            <span>Still thinking about these</span>
+
+          </div>
+
+          <div className="stat-card brown-card">
+
+            <span className="stat-icon">₱</span>
+
+            <p>PLANNED SPENDING</p>
+
+            <h3>
+              {loading
+                ? '—'
+                : formatPrice(plannedSpending)}
+            </h3>
+
+            <span>Your potential purchases</span>
+
+          </div>
+
+          <div className="stat-card green-card">
+
+            <span className="stat-icon">✧</span>
+
+            <p>SKIPPED PRODUCTS</p>
+
+            <h3>
+              {loading
+                ? '—'
+                : skippedProducts.length}
+            </h3>
+
+            <span>Thoughtful decisions made</span>
+
+          </div>
+
+        </div>
 
       </section>
 

@@ -1,6 +1,4 @@
 
-import { Link } from 'react-router-dom'
-
 function Dashboard({
   user,
   products = [],
@@ -67,41 +65,6 @@ function Dashboard({
       maximumFractionDigits: 2
     })}`
 
-  const quickActions = [
-    {
-      icon: '♡',
-      title: 'My Wishlist',
-      description:
-        'Save the things you want before deciding to buy.',
-      path: '/wishlist',
-      color: 'pink'
-    },
-    {
-      icon: '₱',
-      title: 'Manage Your Budget',
-      description:
-        'Keep your spending aligned with your financial goals.',
-      path: '/budget',
-      color: 'cream'
-    },
-    {
-      icon: '✧',
-      title: 'Purchase Assessment',
-      description:
-        'Find out if a purchase is really worth it.',
-      path: '/assessment',
-      color: 'brown'
-    },
-    {
-      icon: '◷',
-      title: 'Take Your Time',
-      description:
-        'Give yourself a moment before making a purchase.',
-      path: '/waiting',
-      color: 'green'
-    }
-  ]
-
   return (
     <div className="dashboard-page">
 
@@ -128,13 +91,6 @@ function Dashboard({
             A little space to pause, reflect, and make
             thoughtful decisions before you buy.
           </p>
-
-          <Link
-            to="/assessment"
-            className="primary-button dashboard-link"
-          >
-            Start a purchase assessment <span>→</span>
-          </Link>
 
         </div>
 
@@ -253,55 +209,7 @@ function Dashboard({
 
       </section>
 
-      {/* QUICK ACTIONS */}
-
-      <section className="dashboard-quick-section">
-
-        <div className="section-heading">
-
-          <div>
-
-            <p className="eyebrow">
-              SMALL STEPS, BETTER CHOICES
-            </p>
-
-            <h2>What would you like to do?</h2>
-
-          </div>
-
-        </div>
-
-        <div className="quick-actions-grid">
-
-          {quickActions.map(action => (
-
-            <Link
-              to={action.path}
-              className={`quick-action-card quick-${action.color}`}
-              key={action.path}
-            >
-
-              <span className="quick-action-icon">
-                {action.icon}
-              </span>
-
-              <h3>{action.title}</h3>
-
-              <p>{action.description}</p>
-
-              <span className="quick-action-arrow">
-                Get started →
-              </span>
-
-            </Link>
-
-          ))}
-
-        </div>
-
-      </section>
-
-      {/* RECENT WISHLIST ITEMS */}
+      {/* RECENT WISHLIST ITEMS — DISPLAY ONLY */}
 
       <section className="content-section dashboard-recent">
 
@@ -316,13 +224,6 @@ function Dashboard({
             <h2>Recent wishlist items</h2>
 
           </div>
-
-          <Link
-            to="/wishlist"
-            className="dashboard-view-link"
-          >
-            View all →
-          </Link>
 
         </div>
 
@@ -343,13 +244,6 @@ function Dashboard({
             <p>
               Your wishlist is currently empty.
             </p>
-
-            <Link
-              to="/wishlist"
-              className="primary-button dashboard-link"
-            >
-              Add to Wishlist
-            </Link>
 
           </div>
 
@@ -383,14 +277,6 @@ function Dashboard({
                   <strong>
                     {formatPrice(product.price)}
                   </strong>
-
-                  <Link
-                    to="/wishlist"
-                    className="recent-product-link"
-                    aria-label={`View ${product.product_name} in wishlist`}
-                  >
-                    →
-                  </Link>
 
                 </div>
 

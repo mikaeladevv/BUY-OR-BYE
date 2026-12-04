@@ -233,10 +233,16 @@ function AuthenticatedApp({
   useEffect(() => {
     const controller = new AbortController()
 
-    fetchProducts(
-      true,
-      controller.signal
-    ).catch(() => {})
+    Promise.resolve()
+      .then(() => {
+        if (!controller.signal.aborted) {
+          return fetchProducts(
+            true,
+            controller.signal
+          )
+        }
+      })
+      .catch(() => {})
 
     return () => controller.abort()
   }, [fetchProducts])
