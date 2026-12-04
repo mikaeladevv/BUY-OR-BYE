@@ -1,14 +1,21 @@
 
 require("dotenv").config();
 
+// Validate JWT secret
+if (!process.env.JWT_SECRET) {
+    throw new Error("JWT_SECRET is missing from .env");
+}
+
 const express = require("express");
 const cors = require("cors");
 const db = require("./config/db");
 
+const authRoutes = require("./routes/authRoutes");
 const assessmentRoutes = require("./routes/assessmentRoutes");
 const productRoutes = require("./routes/productRoutes");
 const budgetRoutes = require("./routes/budgetRoutes");
 const waitingRoutes = require("./routes/waitingRoutes");
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 
@@ -23,6 +30,7 @@ app.use("/api/products", productRoutes);
 app.use("/api/assessments", assessmentRoutes);
 app.use("/api/budgets", budgetRoutes);
 app.use("/api/waiting", waitingRoutes);
+app.use("/api/auth", authRoutes);
 
 // Home route
 app.get("/", (req, res) => {
@@ -52,6 +60,7 @@ app.get("/api/test-db", (req, res) => {
     });
 });
 
+// Start server
 app.listen(PORT, () => {
     console.log(`BUY OR BYE server running on port ${PORT}`);
 });
