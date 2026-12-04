@@ -1,4 +1,4 @@
-
+import PurchaseAssessment from './components/PurchaseAssessment'
 import { useEffect, useState } from 'react'
 import './App.css'
 
@@ -404,14 +404,7 @@ function App() {
         </section>
 
         {/* ASSESSMENT */}
-        <section className="content-section assessment-section" id="assessment">
-          <div>
-            <p className="eyebrow">BEFORE YOU BUY</p>
-            <h2>Is it a want or a need?</h2>
-            <p>Take a moment to think about your next purchase.</p>
-          </div>
-          <span className="assessment-decoration">✿</span>
-        </section>
+<PurchaseAssessment products={products} />
 
         <footer className="footer">
           Made with intention ♡ BUY OR BYE

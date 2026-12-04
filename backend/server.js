@@ -1,3 +1,4 @@
+const assessmentRoutes = require("./routes/assessmentRoutes");
 const productRoutes = require("./routes/productRoutes");
 const express = require("express");
 const cors = require("cors");
@@ -13,6 +14,7 @@ app.use(cors({
 
 app.use(express.json());
 app.use("/api/products", productRoutes);
+app.use("/api/assessments", assessmentRoutes);
 
 app.get("/", (req, res) => {
     res.json({
