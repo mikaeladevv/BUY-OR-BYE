@@ -5,6 +5,7 @@ import PurchaseAssessment from './components/PurchaseAssessment'
 import BudgetManagement from './components/BudgetManagement'
 import PurchaseDecision from './components/PurchaseDecision'
 import WaitingPeriod from './components/WaitingPeriod'
+import BehaviorInsights from './components/BehaviorInsights'
 import './App.css'
 
 const API_URL = 'http://localhost:5000/api/products'
@@ -232,9 +233,17 @@ function App() {
             <span>✧</span> Purchase Assessment
           </a>
 
-          <a href="#history" className="nav-link">
-            <span>◷</span> Assessment History
-          </a>
+          <a href="#purchase-history" className="nav-link">
+  <span>✓</span> Purchase History
+</a>
+
+<a href="#behavior-analysis" className="nav-link">
+  <span>▥</span> Behavior Analysis
+</a>
+
+<a href="#personalized-insights" className="nav-link">
+  <span>✧</span> Personalized Insights
+</a>
         </div>
 
         <div className="sidebar-bottom">
@@ -627,7 +636,13 @@ function App() {
           userId={USER_ID}
           refreshKey={historyRefresh}
         />
+{/* PURCHASE HISTORY AND BEHAVIORAL INSIGHTS */}
 
+<BehaviorInsights
+  userId={USER_ID}
+  products={products}
+  refreshKey={historyRefresh}
+/>
         <footer className="footer">
           Made with intention ♡ BUY OR BYE
         </footer>
