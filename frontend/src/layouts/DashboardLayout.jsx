@@ -255,7 +255,7 @@ function DashboardLayout({
               aria-controls="mobile-sidebar"
               onClick={() => drawer.current.showModal()}
             >
-              <span aria-hidden="true">?</span>
+              <span className="menu-bars" aria-hidden="true" />
             </button>
           )}
 
@@ -270,7 +270,7 @@ function DashboardLayout({
             onClick={event => {
               if (event.target === event.currentTarget) {
                 const bounds = event.currentTarget.getBoundingClientRect()
-                if (event.clientX >= bounds.right) drawer.current.close()
+                if (event.clientX < bounds.left) drawer.current.close()
               }
             }}
           >
