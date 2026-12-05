@@ -1,10 +1,9 @@
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import {
   NavLink,
   Outlet,
-  useLocation,
-  useNavigate
+  useLocation
 } from 'react-router-dom'
 
 // ==========================================
@@ -88,14 +87,24 @@ const menuGroups = [
 // SHARED DASHBOARD LAYOUT
 // ==========================================
 
+const compactLayout = window.matchMedia('(max-width: 1024px)')
+
+function subscribeLayout(listener) {
+  compactLayout.addEventListener('change', listener)
+  return () => compactLayout.removeEventListener('change', listener)
+}
+
 function DashboardLayout({
   user,
   onLogout
 }) {
   const location = useLocation()
-  const navigate = useNavigate()
-  const [accountLocation, setAccountLocation] = useState(null)
-  const accountOpen = accountLocation === location.key
+  const compact = useSyncExternalStore(subscribeLayout, () => compactLayout.matches)
+  const drawer = useRef(null)
+
+  useEffect(() => {
+    drawer.current?.close()
+  }, [location.key])
 
   const firstName =
     user?.full_name?.trim().split(/\s+/)[0] ||
@@ -121,55 +130,8 @@ function DashboardLayout({
       : 'BUY OR BYE'
   }, [currentPage])
 
-  return (
-    <div className="app-container">
-
-      {/* SIDEBAR */}
-
-      <aside className="sidebar" data-account-open={accountOpen}>
-
-        {/* BRAND */}
-
-        <div className="brand">
-
-          <NavLink
-            to="/dashboard"
-            className="brand-home-link"
-            onClick={() => setAccountLocation(null)}
-          >
-            <span className="brand-name">
-              buy or bye<span>®</span>
-            </span>
-          </NavLink>
-
-          <p>THOUGHTFUL SPENDING</p>
-
-          <select
-            className="mobile-page-picker"
-            aria-label="Go to page or account"
-            value={accountOpen ? 'account' : location.pathname}
-            onChange={event => {
-              const destination = event.target.value
-              if (destination === 'account') {
-                setAccountLocation(location.key)
-              } else {
-                setAccountLocation(null)
-                navigate(destination)
-              }
-            }}
-          >
-            {menuGroups.map(group => (
-              <optgroup key={group.label} label={group.label}>
-                {group.items.map(item => (
-                  <option key={item.path} value={item.path}>{item.name}</option>
-                ))}
-              </optgroup>
-            ))}
-            <option value="account">My account</option>
-          </select>
-
-        </div>
-
+  const navigation = (
+    <>
         {/* NAVIGATION MENU */}
 
         <nav
@@ -193,6 +155,7 @@ function DashboardLayout({
 
                 <NavLink
                   key={item.path}
+                  onClick={() => drawer.current?.close()}
                   to={item.path}
                   end
                   className={({ isActive }) =>
@@ -258,6 +221,65 @@ function DashboardLayout({
           </button>
 
         </div>
+
+    </>
+  )
+
+  return (
+    <div className="app-container">
+
+      {/* SIDEBAR */}
+
+      <aside className="sidebar">
+
+        {/* BRAND */}
+
+        <div className="brand">
+
+          <NavLink
+            to="/dashboard"
+            className="brand-home-link"
+          >
+            <span className="brand-name">
+              buy or bye<span>®</span>
+            </span>
+          </NavLink>
+
+          <p>THOUGHTFUL SPENDING</p>
+
+          {compact && (
+            <button
+              className="menu-trigger"
+              aria-label="Open navigation menu"
+              aria-haspopup="dialog"
+              aria-controls="mobile-sidebar"
+              onClick={() => drawer.current.showModal()}
+            >
+              <span aria-hidden="true">?</span>
+            </button>
+          )}
+
+        </div>
+
+        {compact ? (
+          <dialog
+            ref={drawer}
+            id="mobile-sidebar"
+            aria-label="Navigation menu"
+            className="navigation-drawer"
+            onClick={event => {
+              if (event.target === event.currentTarget) {
+                const bounds = event.currentTarget.getBoundingClientRect()
+                if (event.clientX >= bounds.right) drawer.current.close()
+              }
+            }}
+          >
+            <button className="drawer-close" onClick={() => drawer.current.close()}>
+              Close menu
+            </button>
+            {navigation}
+          </dialog>
+        ) : navigation}
 
       </aside>
 

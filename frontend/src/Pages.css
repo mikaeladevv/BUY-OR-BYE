@@ -873,9 +873,6 @@
   }
 }
 
-.mobile-page-picker {
-  display: none;
-}
 
 @media (max-width: 1024px) {
   .app-container {
@@ -903,22 +900,58 @@
     margin: 0;
   }
 
-  .mobile-page-picker {
-    display: block;
-    margin-left: auto;
+  .menu-trigger,
+  .drawer-close {
     min-height: 44px;
-    width: min(52%, 15rem);
-    padding: 8px;
-    text-overflow: ellipsis;
+    min-width: 44px;
+    padding: 6px 12px;
     border: 1px solid #b98290;
     border-radius: 10px;
     background: var(--page-white);
     color: #5f463d;
-    font-weight: 600;
   }
 
-  .sidebar .sidebar-navigation,
-  .sidebar[data-account-open="false"] .sidebar-bottom,
+  .menu-trigger {
+    margin-left: auto;
+    font-size: 22px;
+    line-height: 1;
+  }
+
+  .navigation-drawer {
+    position: fixed;
+    inset: 0 auto 0 0;
+    margin: 0;
+    width: min(320px, 88vw);
+    height: 100%;
+    height: 100dvh;
+    max-height: none;
+    border: 0;
+    padding: 16px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background: var(--page-pink);
+    color: inherit;
+  }
+
+  .navigation-drawer::backdrop {
+    background: rgb(49 35 31 / 45%);
+  }
+
+  .navigation-drawer .sidebar-navigation,
+  .navigation-drawer .sidebar-section {
+    display: block;
+  }
+
+  .navigation-drawer .nav-text {
+    width: auto;
+    text-align: left;
+    font-size: 14px;
+  }
+
+  .navigation-drawer .nav-link {
+    min-height: 44px;
+  }
+
   .main-content > .topbar {
     display: none;
   }
