@@ -44,7 +44,7 @@
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 1.8px;
-  color: var(--page-muted);
+  color: #5f463d;
   margin-bottom: 10px;
 }
 
@@ -71,12 +71,12 @@
 }
 
 .sidebar .nav-link.active {
-  background: var(--page-rose);
-  color: white;
+  background: #945767;
+  color: #ffffff;
 }
 
 .sidebar .nav-link.active span {
-  color: white;
+  color: #ffffff;
 }
 
 .sidebar .nav-icon {

@@ -1,5 +1,5 @@
 
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, lazy, Suspense } from 'react'
 import {
   Routes,
   Route,
@@ -7,18 +7,19 @@ import {
   useNavigate
 } from 'react-router-dom'
 
-import Auth from './components/Auth'
 import DashboardLayout from './layouts/DashboardLayout'
-import Dashboard from './pages/Dashboard'
-import Wishlist from './pages/Wishlist'
-import Budget from './pages/Budget'
-import Assessment from './pages/Assessment'
-import Waiting from './pages/Waiting'
-import WaitingInsights from './pages/WaitingInsights'
-import AssessmentHistoryPage from './pages/AssessmentHistoryPage'
-import PurchaseHistory from './pages/PurchaseHistory'
-import BehaviorAnalysis from './pages/BehaviorAnalysis'
-import PersonalizedInsights from './pages/PersonalizedInsights'
+
+const Auth = lazy(() => import('./components/Auth'))
+const Dashboard = lazy(() => import('./pages/Dashboard'))
+const Wishlist = lazy(() => import('./pages/Wishlist'))
+const Budget = lazy(() => import('./pages/Budget'))
+const Assessment = lazy(() => import('./pages/Assessment'))
+const Waiting = lazy(() => import('./pages/Waiting'))
+const WaitingInsights = lazy(() => import('./pages/WaitingInsights'))
+const AssessmentHistoryPage = lazy(() => import('./pages/AssessmentHistoryPage'))
+const PurchaseHistory = lazy(() => import('./pages/PurchaseHistory'))
+const BehaviorAnalysis = lazy(() => import('./pages/BehaviorAnalysis'))
+const PersonalizedInsights = lazy(() => import('./pages/PersonalizedInsights'))
 
 import './App.css'
 import './Pages.css'
@@ -134,21 +135,31 @@ function App() {
 
   if (!user || !token) {
     return (
-      <Routes>
+      <Suspense
+        fallback={
+          <div className="session-loading">
+            <span>♡</span>
+            <h2>BUY OR BYE.</h2>
+            <p>Loading...</p>
+          </div>
+        }
+      >
+        <Routes>
 
-        <Route
-          path="/login"
-          element={<Auth onLogin={handleLogin} />}
-        />
+          <Route
+            path="/login"
+            element={<Auth onLogin={handleLogin} />}
+          />
 
-        <Route
-          path="*"
-          element={
-            <Navigate to="/login" replace />
-          }
-        />
+          <Route
+            path="*"
+            element={
+              <Navigate to="/login" replace />
+            }
+          />
 
-      </Routes>
+        </Routes>
+      </Suspense>
     )
   }
 
@@ -277,16 +288,25 @@ function AuthenticatedApp({
         </div>
       )}
 
-      <Routes>
+      <Suspense
+        fallback={
+          <div className="session-loading">
+            <span>♡</span>
+            <h2>BUY OR BYE.</h2>
+            <p>Loading...</p>
+          </div>
+        }
+      >
+        <Routes>
 
-        <Route
-          element={
-            <DashboardLayout
-              user={user}
-              onLogout={onLogout}
-            />
-          }
-        >
+          <Route
+            element={
+              <DashboardLayout
+                user={user}
+                onLogout={onLogout}
+              />
+            }
+          >
 
           <Route
             index
@@ -417,6 +437,7 @@ function AuthenticatedApp({
         </Route>
 
       </Routes>
+      </Suspense>
 
     </>
   )

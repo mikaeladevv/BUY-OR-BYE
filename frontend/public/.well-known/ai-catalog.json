@@ -1,0 +1,20 @@
+{
+  "specVersion": "1.0",
+  "host": {
+    "displayName": "BUY-OR-BYE"
+  },
+  "entries": [
+    {
+      "identifier": "urn:air:buy-or-bye:doc:llms",
+      "displayName": "BUY-OR-BYE Site Overview",
+      "type": "text/markdown",
+      "url": "https://buy-or-bye.vercel.app/llms.txt",
+      "description": "Structured overview of BUY-OR-BYE mindful spending features, pages, and workflows.",
+      "representativeQueries": [
+        "what is BUY-OR-BYE",
+        "how does the waiting period feature work in BUY-OR-BYE",
+        "check purchase assessment and budget tools"
+      ]
+    }
+  ]
+}

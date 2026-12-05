@@ -1,0 +1,16 @@
+# BUY-OR-BYE
+
+> BUY-OR-BYE is a thoughtful spending and mindful shopping web application that helps users evaluate purchases through wishlists, cooling-off waiting periods, budgets, and behavioral insights.
+
+## Core Sections
+
+- [Dashboard](/dashboard): Overview of spending habits, active waiting items, and budget status.
+- [Wishlist](/wishlist): Manage items you are considering buying.
+- [Budget](/budget): Track monthly spending limits and remaining budget.
+- [Purchase Assessment](/assessment): Evaluate whether a planned purchase aligns with your needs and budget.
+- [Waiting Period](/waiting): Monitor items currently in a cooling-off period before deciding to buy or pass.
+- [Waiting Insights](/waiting-insights): Analytics on waiting period outcomes and impulse savings.
+- [Assessment History](/assessment-history): Review past purchase assessments and decisions.
+- [Purchase History](/purchase-history): Log of completed purchases and spending trends.
+- [Behavior Analysis](/behavior-analysis): Insights into shopping triggers and spending patterns.
+- [Personalized Insights](/personalized-insights): Tailored recommendations for more mindful spending.
