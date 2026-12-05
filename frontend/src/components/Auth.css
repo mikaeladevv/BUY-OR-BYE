@@ -309,3 +309,36 @@
     padding: 30px 25px;
   }
 }
+
+@media (max-width: 600px) {
+  .auth-page {
+    min-height: 100svh;
+    padding: 12px;
+  }
+
+  .auth-container {
+    min-height: auto;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .auth-brand {
+    padding: 16px;
+  }
+
+  .auth-decoration {
+    display: none;
+  }
+
+  .auth-brand h1 {
+    margin: 4px 0;
+    font-size: 32px;
+  }
+
+  .auth-tagline {
+    font-size: 15px;
+  }
+
+  .auth-form-panel {
+    padding: 22px clamp(16px, 5vw, 26px);
+  }
+}

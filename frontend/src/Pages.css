@@ -872,3 +872,95 @@
     transition: none;
   }
 }
+
+.mobile-page-picker {
+  display: none;
+}
+
+@media (max-width: 1024px) {
+  .app-container {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    position: relative;
+    width: 100%;
+    height: auto;
+    padding: 10px clamp(14px, 3vw, 28px);
+    border: 0;
+    border-bottom: 1px solid var(--page-border);
+    overflow: visible;
+  }
+
+  .sidebar .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+  }
+
+  .sidebar .brand p {
+    margin: 0;
+  }
+
+  .mobile-page-picker {
+    display: block;
+    margin-left: auto;
+    min-height: 44px;
+    width: min(52%, 15rem);
+    padding: 8px;
+    text-overflow: ellipsis;
+    border: 1px solid #b98290;
+    border-radius: 10px;
+    background: var(--page-white);
+    color: #5f463d;
+    font-weight: 600;
+  }
+
+  .sidebar .sidebar-navigation,
+  .sidebar[data-account-open="false"] .sidebar-bottom,
+  .main-content > .topbar {
+    display: none;
+  }
+
+  .sidebar-bottom {
+    padding-top: 0;
+    margin-top: 6px;
+  }
+
+  .main-content {
+    width: 100%;
+    margin-left: 0;
+    padding: clamp(12px, 3vw, 28px);
+    min-height: auto;
+  }
+
+  .page-content {
+    overflow-wrap: anywhere;
+  }
+
+  .app-container :is(input, select, textarea),
+  .auth-page input {
+    max-width: 100%;
+    min-width: 0;
+    font-size: 16px;
+  }
+}
+
+@media (min-width: 701px) and (max-width: 1024px) {
+  .wishlist-grid,
+  .quick-actions-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .sidebar .brand p {
+    display: none;
+  }
+
+  .sidebar .brand-name {
+    font-size: 26px;
+  }
+
+}

@@ -1,9 +1,10 @@
 
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import {
   NavLink,
   Outlet,
-  useLocation
+  useLocation,
+  useNavigate
 } from 'react-router-dom'
 
 // ==========================================
@@ -92,6 +93,9 @@ function DashboardLayout({
   onLogout
 }) {
   const location = useLocation()
+  const navigate = useNavigate()
+  const [accountLocation, setAccountLocation] = useState(null)
+  const accountOpen = accountLocation === location.key
 
   const firstName =
     user?.full_name?.trim().split(/\s+/)[0] ||
@@ -122,7 +126,7 @@ function DashboardLayout({
 
       {/* SIDEBAR */}
 
-      <aside className="sidebar">
+      <aside className="sidebar" data-account-open={accountOpen}>
 
         {/* BRAND */}
 
@@ -131,6 +135,7 @@ function DashboardLayout({
           <NavLink
             to="/dashboard"
             className="brand-home-link"
+            onClick={() => setAccountLocation(null)}
           >
             <span className="brand-name">
               buy or bye<span>®</span>
@@ -139,11 +144,36 @@ function DashboardLayout({
 
           <p>THOUGHTFUL SPENDING</p>
 
+          <select
+            className="mobile-page-picker"
+            aria-label="Go to page or account"
+            value={accountOpen ? 'account' : location.pathname}
+            onChange={event => {
+              const destination = event.target.value
+              if (destination === 'account') {
+                setAccountLocation(location.key)
+              } else {
+                setAccountLocation(null)
+                navigate(destination)
+              }
+            }}
+          >
+            {menuGroups.map(group => (
+              <optgroup key={group.label} label={group.label}>
+                {group.items.map(item => (
+                  <option key={item.path} value={item.path}>{item.name}</option>
+                ))}
+              </optgroup>
+            ))}
+            <option value="account">My account</option>
+          </select>
+
         </div>
 
         {/* NAVIGATION MENU */}
 
         <nav
+          id="dashboard-navigation"
           className="sidebar-navigation"
           aria-label="Main navigation"
         >
@@ -195,7 +225,7 @@ function DashboardLayout({
 
         {/* USER PROFILE */}
 
-        <div className="sidebar-bottom">
+        <div id="dashboard-account" className="sidebar-bottom">
 
           <div className="profile">
 
